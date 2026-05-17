@@ -1,0 +1,66 @@
+# TimeTray
+
+Minimal system tray time tracker. One-click task switching, SQLite-backed session history, fully offline. Built with Tauri v2 + React 19 + TypeScript.
+
+## Commands
+
+```bash
+npm run dev           # Vite dev server (frontend only, no tray)
+npm run tauri dev     # Full dev: Vite + Rust hot-reload (requires Rust toolchain)
+npm run build         # TypeScript compile + Vite bundle
+npm run tauri build   # Production build → NSIS/MSI installers
+npm run lint          # ESLint
+npm run lint:fix      # ESLint with auto-fix
+npm run format        # Prettier
+npm run format:check  # Prettier check (no write)
+```
+
+## Architecture
+
+Strict four-layer separation:
+
+```
+domain/          Pure data models (Task, WorkSession, DaySummary, CalendarDay). No I/O.
+application/     Business logic services (TaskService, SessionService, HistoryService).
+infrastructure/  SQLite repositories + TrayAdapter. All I/O lives here.
+ui/              React components and hooks. Consumes services via context.
+app/             Bootstrap, service wiring (AppProvider), Zustand store.
+```
+
+Services are instantiated once in `app/bootstrap/init.ts`, injected via `<AppProvider>`, and consumed with `useServices()`. Components read state from the Zustand store (`useAppStore()`); they call service methods to mutate it.
+
+## Key Patterns
+
+**Atomic session switching** — `SessionRepository.switchToTask()` ends the current session and starts the new one in a single implicit SQLite transaction. Never do this in two separate calls.
+
+**Tray rebuild strategy** — `TrayAdapter` has two modes: full rebuild (recreates the native menu, only when the task list changes) and light update (calls `setText`/`setEnabled` on cached `IconMenuItem` references every second, does NOT call `setMenu()` so an open menu isn't dismissed mid-use).
+
+**Tray icons** — Canvas-drawn at runtime → base64 PNG → `Uint8Array`. Tauri's `IconMenuItem` requires `Uint8Array`. Lucide icon shapes are approximated with canvas primitives (`roundRect`, `arc`, `Path2D`). Results are cached in module-level variables. Do not use React/SVG for tray icons.
+
+**Window close** — The Rust side intercepts `CloseRequested` and hides the window instead of closing. The JS runtime stays alive for tray updates.
+
+**Crash recovery** — On startup, any session without `ended_at` is closed with `source = 'crash_recovery'` and `ended_at = appStartTime`. Runs before store hydration.
+
+**Row mapping** — DB rows use `snake_case`; domain models use `camelCase`. Always go through `rowToTask()` / `rowToSession()` mappers, never cast raw DB rows directly to domain types.
+
+## Database
+
+SQLite via `tauri-plugin-sql`. Schema versioned in `schema_version` table (3 migrations). WAL mode, 5s busy timeout.
+
+```sql
+tasks    (id, name, color, enabled, task_order, hotkey, created_at, updated_at)
+sessions (id, task_id, started_at, ended_at, source, description, created_at)
+settings (key, value)
+```
+
+## Code Style
+
+- **Prettier**: no semis, single quotes, 2-space indent, 100-char print width, trailing commas
+- **TypeScript**: strict mode, `noUnusedLocals`, `noUnusedParameters` — unused imports are errors
+- **Comments**: only for non-obvious WHY, not what. No docstrings.
+- **Icons**: all UI icons use `lucide-react`. Tray icons use canvas drawing functions in `TrayAdapter.ts`.
+- **Colors**: Tailwind custom palette — `obs-*` (Obsidian grays), `steel-*` (text hierarchy), `copper`/`copper-bright` (accent).
+
+## Rust Side
+
+`src-tauri/src/main.rs` is intentionally minimal (~44 lines): single-instance plugin, SQL plugin init, tray icon builder, and the `CloseRequested` intercept. All business logic lives in TypeScript.
