@@ -74,7 +74,7 @@ export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSess
         const isSelected = session.id === selectedId
 
         return (
-          <div key={session.id} className="rounded-[8px] overflow-hidden">
+          <div key={session.id} className="session-card rounded-[8px]">
             {/* Row header */}
             <button
               onClick={() => (isSelected ? closeEdit() : openEdit(session))}
@@ -98,6 +98,11 @@ export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSess
                   {formatTime(session.startedAt)}
                   {session.endedAt ? ` – ${formatTime(session.endedAt)}` : ' – now'}
                 </div>
+                {session.description && !isSelected && (
+                  <div className="text-steel-muted text-[10px] truncate mt-0.5 italic">
+                    {session.description}
+                  </div>
+                )}
               </div>
               <span className="text-steel-muted font-mono tabular-nums text-[11px] flex-shrink-0">
                 {formatDuration(secs)}
@@ -107,75 +112,83 @@ export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSess
               )}
             </button>
 
-            {/* Inline edit form */}
-            {isSelected && (
-              <div className="bg-obs-700 border border-obs-500 border-t-0 px-2.5 py-2.5 space-y-2 rounded-[6px] mt-1">
-                {/* Task selector */}
-                <div>
-                  <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
-                    Task
-                  </label>
-                  <select
-                    value={draftTaskId}
-                    onChange={(e) => setDraftTaskId(e.target.value)}
-                    className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60"
-                  >
-                    {enabledTasks.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                    {/* show current task even if disabled */}
-                    {task && !task.enabled && <option value={task.id}>{task.name}</option>}
-                  </select>
-                </div>
+            <div
+              className={`session-card-edit-form grid transition-[grid-template-rows] duration-200 ease-in-out ${
+                isSelected ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+              }`}
+            >
+              <div className="overflow-hidden">
+                <div
+                  className={`bg-obs-700 border border-obs-500 px-2.5 py-2.5 space-y-2 rounded-[6px] mt-1 transition-opacity duration-150 ${
+                    isSelected ? 'opacity-100' : 'opacity-0'
+                  }`}
+                >
+                  {/* Task selector */}
+                  <div>
+                    <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
+                      Task
+                    </label>
+                    <select
+                      value={draftTaskId}
+                      onChange={(e) => setDraftTaskId(e.target.value)}
+                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60"
+                    >
+                      {enabledTasks.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                      {task && !task.enabled && <option value={task.id}>{task.name}</option>}
+                    </select>
+                  </div>
 
-                {/* Description */}
-                <div>
-                  <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
-                    Note
-                  </label>
-                  <textarea
-                    value={draftDescription}
-                    onChange={(e) => setDraftDescription(e.target.value)}
-                    placeholder="Add a note…"
-                    rows={2}
-                    className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60 resize-none placeholder:text-steel-disabled"
-                  />
-                </div>
+                  {/* Description */}
+                  <div>
+                    <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
+                      Note
+                    </label>
+                    <textarea
+                      value={draftDescription}
+                      onChange={(e) => setDraftDescription(e.target.value)}
+                      placeholder="Add a note…"
+                      rows={2}
+                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60 resize-none placeholder:text-steel-disabled"
+                    />
+                  </div>
 
-                {/* Actions */}
-                <div className="flex items-center justify-between gap-2">
-                  {!isActive ? (
-                    <button
-                      onClick={() => handleDelete(session.id)}
-                      disabled={saving}
-                      className="text-[10px] text-red-400/70 hover:text-red-400 transition-colors disabled:opacity-40"
-                    >
-                      Delete
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                  <div className="flex gap-1.5">
-                    <button
-                      onClick={closeEdit}
-                      disabled={saving}
-                      className="px-2 py-1 text-[10px] text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => handleSave(session.id)}
-                      disabled={saving}
-                      className="px-2 py-1 text-[10px] bg-copper/20 border border-copper/40 text-copper-bright hover:bg-copper/30 rounded-[6px] transition-colors disabled:opacity-40"
-                    >
-                      {saving ? '…' : 'Save'}
-                    </button>
+                  {/* Actions */}
+                  <div className="flex items-center justify-between gap-2">
+                    {!isActive ? (
+                      <button
+                        onClick={() => handleDelete(session.id)}
+                        disabled={saving}
+                        className="text-[10px] text-red-400/70 hover:text-red-400 transition-colors disabled:opacity-40"
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={closeEdit}
+                        disabled={saving}
+                        className="px-2 py-1 text-[10px] text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => handleSave(session.id)}
+                        disabled={saving}
+                        className="px-2 py-1 text-[10px] bg-copper/20 border border-copper/40 text-copper-bright hover:bg-copper/30 rounded-[6px] transition-colors disabled:opacity-40"
+                      >
+                        {saving ? '…' : 'Save'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-            )}
+            </div>
           </div>
         )
       })}
