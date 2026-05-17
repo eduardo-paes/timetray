@@ -66,7 +66,7 @@ function TaskListItem({
       />
       <span className="flex-1 text-sm font-medium truncate">{task.name}</span>
 
-      {isActive && <span className="text-[10px] text-copper font-mono animate-pulse">▶</span>}
+      {isActive && <span className="text-[10px] text-copper font-mono animate-pulse"></span>}
 
       <div className="relative opacity-0 group-hover:opacity-100 transition-opacity">
         <button
