@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { CalendarDay } from '../../../domain/calendar/CalendarDay'
 import { todayString } from '../../../shared/utils'
 
@@ -49,7 +50,7 @@ export function Calendar({
           onClick={onPrevMonth}
           className="text-steel-muted hover:text-steel-primary w-7 h-7 flex items-center justify-center rounded-[6px] hover:bg-obs-700 transition-colors"
         >
-          ‹
+          <ChevronLeft size={14} />
         </button>
         <span className="text-sm font-semibold text-steel-primary">
           {MONTH_NAMES[month - 1]} {year}
@@ -58,7 +59,7 @@ export function Calendar({
           onClick={onNextMonth}
           className="text-steel-muted hover:text-steel-primary w-7 h-7 flex items-center justify-center rounded-[6px] hover:bg-obs-700 transition-colors"
         >
-          ›
+          <ChevronRight size={14} />
         </button>
       </div>
 

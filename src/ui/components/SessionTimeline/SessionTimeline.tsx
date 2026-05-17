@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Circle } from 'lucide-react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
 import { formatDuration } from '../../../shared/utils'
@@ -108,7 +109,7 @@ export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSess
                 {formatDuration(secs)}
               </span>
               {isActive && (
-                <span className="text-copper text-[9px] animate-pulse flex-shrink-0">●</span>
+                <Circle size={8} className="text-copper animate-pulse fill-current stroke-0 flex-shrink-0" />
               )}
             </button>
 

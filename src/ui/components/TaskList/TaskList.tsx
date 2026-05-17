@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
 import { Task } from '../../../domain/task/Task'
 
 interface Props {
@@ -70,13 +71,13 @@ function TaskListItem({
 
       <div className="relative opacity-0 group-hover:opacity-100 transition-opacity">
         <button
-          className="text-steel-disabled hover:text-steel-secondary px-1 py-0.5 rounded text-xs"
+          className="text-steel-disabled hover:text-steel-secondary px-1 py-0.5 rounded flex items-center justify-center"
           onClick={(e) => {
             e.stopPropagation()
             setShowMenu((v) => !v)
           }}
         >
-          ⋯
+          <MoreHorizontal size={14} />
         </button>
         {showMenu && (
           <div

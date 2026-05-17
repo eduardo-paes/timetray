@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Play } from 'lucide-react'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
 import { SidebarLeft } from './SidebarLeft'
@@ -206,7 +207,7 @@ export function DashboardLayout() {
                     style={{ backgroundColor: task.color ?? '#7B8794' }}
                   />
                   {task.name}
-                  {isActive && <span className="text-[10px] text-copper animate-pulse">▶</span>}
+                  {isActive && <Play size={10} className="text-copper animate-pulse fill-current stroke-0" />}
                 </button>
               )
             })}

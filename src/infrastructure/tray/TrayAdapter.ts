@@ -37,9 +37,12 @@ function colorDotIcon(color: string | null): Uint8Array {
 let _stopIcon: Uint8Array | undefined
 function stopIcon(): Uint8Array {
   return (_stopIcon ??= pngBytes((ctx, s) => {
-    const p = 3
-    ctx.fillStyle = 'rgba(255,255,255,0.65)'
-    ctx.fillRect(p, p, s - 2 * p, s - 2 * p)
+    const pad = 3, r = 2
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.roundRect(pad, pad, s - 2 * pad, s - 2 * pad, r)
+    ctx.stroke()
   }))
 }
 
@@ -47,27 +50,43 @@ let _dashIcon: Uint8Array | undefined
 function dashboardIcon(): Uint8Array {
   return (_dashIcon ??= pngBytes((ctx, s) => {
     ctx.fillStyle = 'rgba(255,255,255,0.75)'
-    const pad = 2, gap = 1, cell = Math.floor((s - 2 * pad - gap) / 2)
-    ctx.fillRect(pad, pad, cell, cell)
-    ctx.fillRect(pad + cell + gap, pad, cell, cell)
-    ctx.fillRect(pad, pad + cell + gap, cell, cell)
-    ctx.fillRect(pad + cell + gap, pad + cell + gap, cell, cell)
+    const pad = 2, gap = 1.5
+    const cell = Math.floor((s - 2 * pad - gap) / 2)
+    const r = 1
+    const offsets: [number, number][] = [
+      [pad, pad],
+      [pad + cell + gap, pad],
+      [pad, pad + cell + gap],
+      [pad + cell + gap, pad + cell + gap],
+    ]
+    for (const [x, y] of offsets) {
+      ctx.beginPath()
+      ctx.roundRect(x, y, cell, cell, r)
+      ctx.fill()
+    }
   }))
 }
 
 let _exitIcon: Uint8Array | undefined
 function exitIcon(): Uint8Array {
   return (_exitIcon ??= pngBytes((ctx, s) => {
+    const scale = s / 24
+    const cx = 12 * scale, cy = 12 * scale
+    const r = 9 * scale
+    const topY = 2 * scale
+    const gapHalfAngle = Math.PI / 4
+
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'
     ctx.lineWidth = 1.5
     ctx.lineCap = 'round'
-    const cx = s / 2, r = s / 2 - 2
+
     ctx.beginPath()
-    ctx.arc(cx, cx, r, 0.65, Math.PI * 2 - 0.65)
+    ctx.moveTo(cx, topY)
+    ctx.lineTo(cx, cy)
     ctx.stroke()
+
     ctx.beginPath()
-    ctx.moveTo(cx, 1)
-    ctx.lineTo(cx, cx)
+    ctx.arc(cx, cy, r, -Math.PI / 2 + gapHalfAngle, -Math.PI / 2 - gapHalfAngle + 2 * Math.PI)
     ctx.stroke()
   }))
 }
@@ -147,8 +166,7 @@ export class TrayAdapter {
   private taskLabel(task: Task, isActive: boolean, activeSession: WorkSession | null): string {
     const elapsed = isActive ? elapsedSeconds(activeSession!) : 0
     const timer = isActive ? `  ${formatDurationShort(elapsed)}` : ''
-    const prefix = isActive ? '▶  ' : '    '
-    return `${prefix}${task.name}${timer}`
+    return `${task.name}${timer}`
   }
 
   private async updateTooltip(tasks: Task[], activeSession: WorkSession | null): Promise<void> {

@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { Calendar } from '../../components/Calendar/Calendar'
 import { TaskList } from '../../components/TaskList/TaskList'
 import { Task } from '../../../domain/task/Task'
@@ -40,9 +41,10 @@ export function SidebarLeft(props: Props) {
         </span>
         <button
           onClick={props.onNewTask}
-          className="text-[11px] bg-copper hover:bg-copper-bright text-obs-950 font-medium px-2 py-0.5 rounded transition-colors"
+          className="flex items-center gap-1 text-[11px] bg-copper hover:bg-copper-bright text-obs-950 font-medium px-2 py-0.5 rounded transition-colors"
         >
-          + New
+          <Plus size={10} strokeWidth={2.5} />
+          New
         </button>
       </div>
 
