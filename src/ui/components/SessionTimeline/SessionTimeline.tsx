@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
 import { formatDuration } from '../../../shared/utils'
@@ -7,6 +8,8 @@ import { useAppStore } from '../../../app/store/appStore'
 interface Props {
   sessions: WorkSession[]
   tasks: Task[]
+  onUpdateSession: (id: string, data: { description?: string | null; taskId?: string }) => Promise<void>
+  onDeleteSession: (id: string) => Promise<void>
 }
 
 function formatTime(iso: string): string {
@@ -14,14 +17,53 @@ function formatTime(iso: string): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
-export function SessionTimeline({ sessions, tasks }: Props) {
+export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSession }: Props) {
   const taskMap = new Map(tasks.map((t) => [t.id, t]))
   const activeSession = useAppStore((s) => s.activeSession)
   const liveElapsed = useTimer()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [draftTaskId, setDraftTaskId] = useState('')
+  const [draftDescription, setDraftDescription] = useState('')
+  const [saving, setSaving] = useState(false)
 
   if (sessions.length === 0) {
     return <p className="text-steel-muted text-xs text-center py-4">No sessions</p>
   }
+
+  function openEdit(session: WorkSession) {
+    setSelectedId(session.id)
+    setDraftTaskId(session.taskId)
+    setDraftDescription(session.description ?? '')
+  }
+
+  function closeEdit() {
+    setSelectedId(null)
+  }
+
+  async function handleSave(id: string) {
+    setSaving(true)
+    try {
+      await onUpdateSession(id, {
+        taskId: draftTaskId,
+        description: draftDescription.trim() || null,
+      })
+      setSelectedId(null)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setSaving(true)
+    try {
+      await onDeleteSession(id)
+      setSelectedId(null)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const enabledTasks = tasks.filter((t) => t.enabled)
 
   return (
     <div className="space-y-1 overflow-y-auto">
@@ -29,32 +71,110 @@ export function SessionTimeline({ sessions, tasks }: Props) {
         const task = taskMap.get(session.taskId)
         const isActive = session.id === activeSession?.id
         const secs = isActive ? liveElapsed : elapsedSeconds(session)
+        const isSelected = session.id === selectedId
 
         return (
-          <div
-            key={session.id}
-            className={`flex items-center gap-2 px-2.5 py-2 rounded-[8px] text-xs transition-colors ${
-              isActive
-                ? 'bg-copper/[0.08] border border-copper/30'
-                : 'bg-obs-800/50 hover:bg-obs-800'
-            }`}
-          >
-            <span
-              className="w-2 h-2 rounded-full flex-shrink-0"
-              style={{ backgroundColor: task?.color ?? '#7B8794' }}
-            />
-            <div className="flex-1 min-w-0">
-              <div className="text-steel-secondary truncate font-medium">{task?.name ?? 'Unknown'}</div>
-              <div className="text-steel-disabled text-[10px]">
-                {formatTime(session.startedAt)}
-                {session.endedAt ? ` – ${formatTime(session.endedAt)}` : ' – now'}
+          <div key={session.id} className="rounded-[8px] overflow-hidden">
+            {/* Row header */}
+            <button
+              onClick={() => (isSelected ? closeEdit() : openEdit(session))}
+              className={`w-full flex items-center gap-2 px-2.5 py-2 text-xs transition-colors text-left rounded-[8px] ${
+                isActive
+                  ? 'bg-copper/[0.08] border border-copper/30'
+                  : isSelected
+                    ? 'bg-obs-700 border border-obs-500'
+                    : 'bg-obs-800/50 hover:bg-obs-800 border border-transparent'
+              }`}
+            >
+              <span
+                className="w-2 h-2 rounded-full flex-shrink-0"
+                style={{ backgroundColor: task?.color ?? '#7B8794' }}
+              />
+              <div className="flex-1 min-w-0">
+                <div className="text-steel-secondary truncate font-medium">
+                  {task?.name ?? 'Unknown'}
+                </div>
+                <div className="text-steel-disabled text-[10px]">
+                  {formatTime(session.startedAt)}
+                  {session.endedAt ? ` – ${formatTime(session.endedAt)}` : ' – now'}
+                </div>
               </div>
-            </div>
-            <span className="text-steel-muted font-mono tabular-nums text-[11px] flex-shrink-0">
-              {formatDuration(secs)}
-            </span>
-            {isActive && (
-              <span className="text-copper text-[9px] animate-pulse flex-shrink-0">●</span>
+              <span className="text-steel-muted font-mono tabular-nums text-[11px] flex-shrink-0">
+                {formatDuration(secs)}
+              </span>
+              {isActive && (
+                <span className="text-copper text-[9px] animate-pulse flex-shrink-0">●</span>
+              )}
+            </button>
+
+            {/* Inline edit form */}
+            {isSelected && (
+              <div className="bg-obs-700 border border-obs-500 border-t-0 px-2.5 py-2.5 space-y-2 rounded-[6px] mt-1">
+                {/* Task selector */}
+                <div>
+                  <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
+                    Task
+                  </label>
+                  <select
+                    value={draftTaskId}
+                    onChange={(e) => setDraftTaskId(e.target.value)}
+                    className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60"
+                  >
+                    {enabledTasks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                    {/* show current task even if disabled */}
+                    {task && !task.enabled && <option value={task.id}>{task.name}</option>}
+                  </select>
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
+                    Note
+                  </label>
+                  <textarea
+                    value={draftDescription}
+                    onChange={(e) => setDraftDescription(e.target.value)}
+                    placeholder="Add a note…"
+                    rows={2}
+                    className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60 resize-none placeholder:text-steel-disabled"
+                  />
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center justify-between gap-2">
+                  {!isActive ? (
+                    <button
+                      onClick={() => handleDelete(session.id)}
+                      disabled={saving}
+                      className="text-[10px] text-red-400/70 hover:text-red-400 transition-colors disabled:opacity-40"
+                    >
+                      Delete
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={closeEdit}
+                      disabled={saving}
+                      className="px-2 py-1 text-[10px] text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => handleSave(session.id)}
+                      disabled={saving}
+                      className="px-2 py-1 text-[10px] bg-copper/20 border border-copper/40 text-copper-bright hover:bg-copper/30 rounded-[6px] transition-colors disabled:opacity-40"
+                    >
+                      {saving ? '…' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         )

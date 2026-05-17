@@ -5,9 +5,11 @@ import { Task } from '../../../domain/task/Task'
 interface Props {
   daySessions: WorkSession[]
   tasks: Task[]
+  onUpdateSession: (id: string, data: { description?: string | null; taskId?: string }) => Promise<void>
+  onDeleteSession: (id: string) => Promise<void>
 }
 
-export function SidebarRight({ daySessions, tasks }: Props) {
+export function SidebarRight({ daySessions, tasks, onUpdateSession, onDeleteSession }: Props) {
   return (
     <div className="flex flex-col h-full p-4 gap-4 overflow-hidden">
       <div className="flex-shrink-0">
@@ -17,7 +19,12 @@ export function SidebarRight({ daySessions, tasks }: Props) {
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <SessionTimeline sessions={daySessions} tasks={tasks} />
+        <SessionTimeline
+          sessions={daySessions}
+          tasks={tasks}
+          onUpdateSession={onUpdateSession}
+          onDeleteSession={onDeleteSession}
+        />
       </div>
     </div>
   )

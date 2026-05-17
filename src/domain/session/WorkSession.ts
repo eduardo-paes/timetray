@@ -7,6 +7,7 @@ export interface WorkSession {
   endedAt: string | null
   source: SessionSource
   createdAt: string
+  description: string | null
 }
 
 export interface WorkSessionRow {
@@ -16,6 +17,7 @@ export interface WorkSessionRow {
   ended_at: string | null
   source: string
   created_at: string
+  description: string | null
 }
 
 export function rowToSession(row: WorkSessionRow): WorkSession {
@@ -26,6 +28,7 @@ export function rowToSession(row: WorkSessionRow): WorkSession {
     endedAt: row.ended_at,
     source: row.source as SessionSource,
     createdAt: row.created_at,
+    description: row.description ?? null,
   }
 }
 

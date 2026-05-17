@@ -71,6 +71,31 @@ export class SessionRepository {
     await this.db.execute('UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL', [nowIso()])
   }
 
+  async update(
+    id: string,
+    data: { description?: string | null; taskId?: string },
+  ): Promise<WorkSession> {
+    const sets: string[] = []
+    const values: unknown[] = []
+    if ('description' in data) {
+      sets.push('description = ?')
+      values.push(data.description ?? null)
+    }
+    if (data.taskId !== undefined) {
+      sets.push('task_id = ?')
+      values.push(data.taskId)
+    }
+    if (sets.length > 0) {
+      values.push(id)
+      await this.db.execute(`UPDATE sessions SET ${sets.join(', ')} WHERE id = ?`, values)
+    }
+    return (await this.findById(id))!
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.db.execute('DELETE FROM sessions WHERE id = ?', [id])
+  }
+
   async recoverCrashedSessions(appStartTime: string): Promise<number> {
     const result = await this.db.execute(
       "UPDATE sessions SET ended_at = ?, source = 'crash_recovery' WHERE ended_at IS NULL AND started_at < ?",

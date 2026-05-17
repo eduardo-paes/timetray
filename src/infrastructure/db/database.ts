@@ -59,9 +59,15 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
         ('confirmOnQuit', 'false');
     `,
   },
+  {
+    version: 3,
+    sql: `ALTER TABLE sessions ADD COLUMN description TEXT;`,
+  },
 ]
 
 async function runMigrations(db: Database): Promise<void> {
+  console.log('Running database migrations...')
+
   await db.execute(`
     CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)
   `)

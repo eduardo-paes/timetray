@@ -25,6 +25,17 @@ export class SessionService {
     return this.sessionRepo.findByDate(dateStr)
   }
 
+  async updateSession(
+    id: string,
+    data: { description?: string | null; taskId?: string },
+  ): Promise<WorkSession> {
+    return this.sessionRepo.update(id, data)
+  }
+
+  async deleteSession(id: string): Promise<void> {
+    return this.sessionRepo.delete(id)
+  }
+
   async recoverCrashedSessions(appStartTime: string): Promise<number> {
     return this.sessionRepo.recoverCrashedSessions(appStartTime)
   }

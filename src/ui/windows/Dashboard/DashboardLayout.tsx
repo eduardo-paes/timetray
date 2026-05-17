@@ -97,6 +97,20 @@ export function DashboardLayout() {
     store.removeTask(task.id)
   }
 
+  async function handleUpdateSession(
+    id: string,
+    data: { description?: string | null; taskId?: string },
+  ) {
+    await sessionService.updateSession(id, data)
+    await loadDayData(store.selectedDate)
+  }
+
+  async function handleDeleteSession(id: string) {
+    await sessionService.deleteSession(id)
+    if (store.activeSession?.id === id) store.setActiveSession(null)
+    await loadDayData(store.selectedDate)
+  }
+
   function handlePrevMonth() {
     const { year, month } = store.viewedMonth
     if (month === 1) store.setViewedMonth(year - 1, 12)
@@ -206,6 +220,8 @@ export function DashboardLayout() {
         <SidebarRight
           daySessions={store.daySessions}
           tasks={store.tasks}
+          onUpdateSession={handleUpdateSession}
+          onDeleteSession={handleDeleteSession}
         />
       </aside>
 
