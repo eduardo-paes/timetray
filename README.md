@@ -13,21 +13,23 @@ Zero-friction time tracker for software engineers. Lives in the system tray - on
 
 ## Installation
 
-Download the latest release:
+[![Latest Release](https://img.shields.io/github/v/release/eduardo-paes/timetray?style=flat-square&label=download)](https://github.com/eduardo-paes/timetray/releases/latest)
 
-| Platform              | Installer                          |
-|-----------------------|------------------------------------|
-| Windows (recommended) | `TimeTray_0.1.0_x64-setup.exe`     |
-| Windows (MSI)         | `TimeTray_0.1.0_x64_en-US.msi`     |
+Download from the [releases page](https://github.com/eduardo-paes/timetray/releases/latest):
 
-Installs per-user by default - no administrator rights required.
+| Format                | File                              |
+|-----------------------|-----------------------------------|
+| Windows (recommended) | `TimeTray_*_x64-setup.exe` (NSIS) |
+| Windows (MSI)         | `TimeTray_*_x64_en-US.msi`        |
+
+Installs per-user — no administrator rights required.
 
 **Data location:** `%APPDATA%\com.timetray.app\timetray.db`
 
 ## Stack
 
 | Layer | Tech |
-|-------|------|
+| ----- | ---- |
 | Desktop shell | Tauri v2 (Rust + WebView2) |
 | UI | React 19 + TypeScript |
 | State | Zustand |
@@ -81,7 +83,7 @@ Produces installers under `src-tauri/target/release/bundle/nsis/` and `bundle/ms
 
 ## Project structure
 
-```
+```text
 src/
 ├── app/
 │   ├── App.tsx                   # Root component
