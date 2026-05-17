@@ -204,10 +204,8 @@ export function DashboardLayout() {
       {/* Right sidebar */}
       <aside className="w-64 border-l border-obs-500/60 flex flex-col flex-shrink-0">
         <SidebarRight
-          summary={store.daySummary}
           daySessions={store.daySessions}
           tasks={store.tasks}
-          selectedDate={store.selectedDate}
         />
       </aside>
 
