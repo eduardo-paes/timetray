@@ -21,6 +21,11 @@
     "sql:allow-execute",
     "sql:allow-select",
     "sql:allow-close",
-    "process:allow-exit"
+    "process:allow-exit",
+    "dialog:allow-save",
+    { "identifier": "fs:allow-write-text-file", "allow": [{ "path": "**" }] },
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled"
   ]
 }

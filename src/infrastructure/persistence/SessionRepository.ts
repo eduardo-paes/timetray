@@ -96,6 +96,25 @@ export class SessionRepository {
     await this.db.execute('DELETE FROM sessions WHERE id = ?', [id])
   }
 
+  async deleteAll(): Promise<void> {
+    await this.db.execute('DELETE FROM sessions')
+  }
+
+  async insertImported(session: {
+    id: string
+    taskId: string
+    startedAt: string
+    endedAt: string
+    source: string
+    description: string | null
+  }): Promise<void> {
+    await this.db.execute(
+      `INSERT OR IGNORE INTO sessions (id, task_id, started_at, ended_at, source, description, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [session.id, session.taskId, session.startedAt, session.endedAt, session.source, session.description, nowIso()],
+    )
+  }
+
   async recoverCrashedSessions(appStartTime: string): Promise<number> {
     const result = await this.db.execute(
       "UPDATE sessions SET ended_at = ?, source = 'crash_recovery' WHERE ended_at IS NULL AND started_at < ?",

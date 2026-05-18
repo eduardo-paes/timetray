@@ -1,6 +1,6 @@
 import { SessionRepository } from '../../infrastructure/persistence/SessionRepository'
 import { WorkSession, SessionSource } from '../../domain/session/WorkSession'
-import { todayString } from '../../shared/utils'
+import { generateId, todayString } from '../../shared/utils'
 
 export class SessionService {
   constructor(private sessionRepo: SessionRepository) {}
@@ -38,5 +38,27 @@ export class SessionService {
 
   async recoverCrashedSessions(appStartTime: string): Promise<number> {
     return this.sessionRepo.recoverCrashedSessions(appStartTime)
+  }
+
+  async getSessionsByDateRange(fromDate: string, toDate: string): Promise<WorkSession[]> {
+    return this.sessionRepo.findByDateRange(fromDate, toDate)
+  }
+
+  async clearAllSessions(): Promise<void> {
+    return this.sessionRepo.deleteAll()
+  }
+
+  async importSessions(
+    rows: Array<{
+      taskId: string
+      startedAt: string
+      endedAt: string
+      source: string
+      description: string | null
+    }>,
+  ): Promise<void> {
+    for (const row of rows) {
+      await this.sessionRepo.insertImported({ id: generateId(), ...row })
+    }
   }
 }
