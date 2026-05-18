@@ -1,6 +1,6 @@
 import Database from '@tauri-apps/plugin-sql'
 import { WorkSession, WorkSessionRow, rowToSession } from '../../domain/session/WorkSession'
-import { generateId, nowIso } from '../../shared/utils'
+import { generateId, localDayBounds, nowIso } from '../../shared/utils'
 
 export class SessionRepository {
   constructor(private db: Database) {}
@@ -18,21 +18,24 @@ export class SessionRepository {
   }
 
   async findByDate(dateStr: string): Promise<WorkSession[]> {
+    const { start, end } = localDayBounds(dateStr)
     const rows = await this.db.select<WorkSessionRow[]>(
       `SELECT * FROM sessions
-       WHERE started_at >= ? AND started_at < ?
+       WHERE started_at >= ? AND started_at <= ?
        ORDER BY started_at ASC`,
-      [`${dateStr}T00:00:00.000Z`, `${dateStr}T23:59:59.999Z`],
+      [start, end],
     )
     return rows.map(rowToSession)
   }
 
   async findByDateRange(fromDate: string, toDate: string): Promise<WorkSession[]> {
+    const { start } = localDayBounds(fromDate)
+    const { end } = localDayBounds(toDate)
     const rows = await this.db.select<WorkSessionRow[]>(
       `SELECT * FROM sessions
        WHERE started_at >= ? AND started_at <= ?
        ORDER BY started_at ASC`,
-      [`${fromDate}T00:00:00.000Z`, `${toDate}T23:59:59.999Z`],
+      [start, end],
     )
     return rows.map(rowToSession)
   }

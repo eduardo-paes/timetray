@@ -41,7 +41,8 @@ export interface AppState {
   setError: (error: string | null) => void
 }
 
-const now = new Date()
+const _today = todayString()
+const [_year, _month] = _today.split('-').map(Number)
 
 export const useAppStore = create<AppState>((set) => ({
   isReady: false,
@@ -60,10 +61,10 @@ export const useAppStore = create<AppState>((set) => ({
   activeSession: null,
   setActiveSession: (session) => set({ activeSession: session }),
 
-  selectedDate: todayString(),
+  selectedDate: _today,
   setSelectedDate: (date) => set({ selectedDate: date }),
 
-  viewedMonth: { year: now.getFullYear(), month: now.getMonth() + 1 },
+  viewedMonth: { year: _year, month: _month },
   setViewedMonth: (year, month) => set({ viewedMonth: { year, month } }),
 
   daySummary: null,

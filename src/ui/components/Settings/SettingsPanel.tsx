@@ -5,7 +5,7 @@ import { save } from '@tauri-apps/plugin-dialog'
 import { writeTextFile } from '@tauri-apps/plugin-fs'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
-import { todayString } from '../../../shared/utils'
+import { daysAgo, todayString } from '../../../shared/utils'
 
 interface Props {
   onClose: () => void
@@ -45,12 +45,6 @@ function parseCsvLine(line: string): string[] {
   return result
 }
 
-function nDaysAgo(n: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
-}
-
 // --- Shared modal shell ---
 
 function Overlay({ children }: { children: React.ReactNode }) {
@@ -86,7 +80,7 @@ function ExportModal({ onClose }: { onClose: () => void }) {
   const tasks = useAppStore((s) => s.tasks)
   const taskMap = new Map(tasks.map((t) => [t.id, t.name]))
 
-  const [fromDate, setFromDate] = useState(nDaysAgo(30))
+  const [fromDate, setFromDate] = useState(daysAgo(30))
   const [toDate, setToDate] = useState(todayString())
   const [exporting, setExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
