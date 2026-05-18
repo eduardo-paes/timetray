@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Play } from 'lucide-react'
+import { SettingsPanel } from '../../components/Settings/SettingsPanel'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
 import { SidebarLeft } from './SidebarLeft'
@@ -18,6 +19,7 @@ export function DashboardLayout() {
   const { taskService, sessionService } = useServices()
   const elapsed = useTimer()
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
 
   const activeTask = store.tasks.find((t) => t.id === store.activeSession?.taskId)
 
@@ -142,89 +144,99 @@ export function DashboardLayout() {
           onToggleTask={handleToggleTask}
           onDeleteTask={handleDeleteTask}
           onNewTask={() => setEditingTask('new')}
+          onOpenSettings={() => setShowSettings(true)}
         />
       </aside>
 
-      {/* Main area */}
-      <main className="flex-1 flex flex-col overflow-hidden">
-        {/* Header */}
-        <header className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 flex-shrink-0">
-          <div>
-            <div className="text-[10px] text-steel-disabled uppercase tracking-widest mb-1">
-              Now Tracking
-            </div>
-            {activeTask ? (
-              <div
-                className="text-lg font-semibold"
-                style={{ color: activeTask.color ?? '#C87A2B' }}
-              >
-                {activeTask.name}
-              </div>
-            ) : (
-              <div className="text-lg font-semibold text-steel-disabled">Nothing tracked</div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-4">
-            {store.activeSession && (
-              <>
-                <div className="text-5xl font-mono font-bold tabular-nums text-steel-primary tracking-tight">
-                  {formatDuration(elapsed)}
+      {showSettings ? (
+        <SettingsPanel
+          onClose={() => setShowSettings(false)}
+          onSessionsChanged={() => loadDayData(store.selectedDate)}
+        />
+      ) : (
+        <>
+          {/* Main area */}
+          <main className="flex-1 flex flex-col overflow-hidden">
+            {/* Header */}
+            <header className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 flex-shrink-0">
+              <div>
+                <div className="text-[10px] text-steel-disabled uppercase tracking-widest mb-1">
+                  Now Tracking
                 </div>
-                <button
-                  onClick={handleStopTracking}
-                  className="px-3 py-1.5 text-xs border border-obs-500 text-steel-muted hover:text-steel-primary hover:border-copper rounded-[10px] transition-colors"
-                >
-                  Stop
-                </button>
-              </>
-            )}
-          </div>
-        </header>
+                {activeTask ? (
+                  <div
+                    className="text-lg font-semibold"
+                    style={{ color: activeTask.color ?? '#C87A2B' }}
+                  >
+                    {activeTask.name}
+                  </div>
+                ) : (
+                  <div className="text-lg font-semibold text-steel-disabled">Nothing tracked</div>
+                )}
+              </div>
 
-        {/* Task switch buttons */}
-        <div className="px-8 py-4 flex gap-2 flex-wrap border-b border-obs-500/40 flex-shrink-0">
-          {store.tasks
-            .filter((t) => t.enabled)
-            .map((task) => {
-              const isActive = task.id === store.activeSession?.taskId
-              return (
-                <button
-                  key={task.id}
-                  onClick={() => !isActive && handleSwitchTask(task.id)}
-                  disabled={isActive}
-                  className={`
-                  flex items-center gap-2 px-3 py-1.5 rounded-[10px] text-sm transition-colors
-                  ${
-                    isActive
-                      ? 'bg-copper/10 border border-copper/50 text-copper-bright cursor-default'
-                      : 'bg-obs-800 border border-obs-500 text-steel-secondary hover:bg-obs-700 hover:border-obs-500 cursor-pointer'
-                  }
-                `}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: task.color ?? '#7B8794' }}
-                  />
-                  {task.name}
-                  {isActive && <Play size={10} className="text-copper animate-pulse fill-current stroke-0" />}
-                </button>
-              )
-            })}
-        </div>
+              <div className="flex items-center gap-4">
+                {store.activeSession && (
+                  <>
+                    <div className="text-5xl font-mono font-bold tabular-nums text-steel-primary tracking-tight">
+                      {formatDuration(elapsed)}
+                    </div>
+                    <button
+                      onClick={handleStopTracking}
+                      className="px-3 py-1.5 text-xs border border-obs-500 text-steel-muted hover:text-steel-primary hover:border-copper rounded-[10px] transition-colors"
+                    >
+                      Stop
+                    </button>
+                  </>
+                )}
+              </div>
+            </header>
 
-        <DayOverview summary={store.daySummary} />
-      </main>
+            {/* Task switch buttons */}
+            <div className="px-8 py-4 flex gap-2 flex-wrap border-b border-obs-500/40 flex-shrink-0">
+              {store.tasks
+                .filter((t) => t.enabled)
+                .map((task) => {
+                  const isActive = task.id === store.activeSession?.taskId
+                  return (
+                    <button
+                      key={task.id}
+                      onClick={() => !isActive && handleSwitchTask(task.id)}
+                      disabled={isActive}
+                      className={`
+                      flex items-center gap-2 px-3 py-1.5 rounded-[10px] text-sm transition-colors
+                      ${
+                        isActive
+                          ? 'bg-copper/10 border border-copper/50 text-copper-bright cursor-default'
+                          : 'bg-obs-800 border border-obs-500 text-steel-secondary hover:bg-obs-700 hover:border-obs-500 cursor-pointer'
+                      }
+                    `}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: task.color ?? '#7B8794' }}
+                      />
+                      {task.name}
+                      {isActive && <Play size={10} className="text-copper animate-pulse fill-current stroke-0" />}
+                    </button>
+                  )
+                })}
+            </div>
 
-      {/* Right sidebar */}
-      <aside className="w-64 border-l border-obs-500/60 flex flex-col flex-shrink-0">
-        <SidebarRight
-          daySessions={store.daySessions}
-          tasks={store.tasks}
-          onUpdateSession={handleUpdateSession}
-          onDeleteSession={handleDeleteSession}
-        />
-      </aside>
+            <DayOverview summary={store.daySummary} />
+          </main>
+
+          {/* Right sidebar */}
+          <aside className="w-64 border-l border-obs-500/60 flex flex-col flex-shrink-0">
+            <SidebarRight
+              daySessions={store.daySessions}
+              tasks={store.tasks}
+              onUpdateSession={handleUpdateSession}
+              onDeleteSession={handleDeleteSession}
+            />
+          </aside>
+        </>
+      )}
 
       {/* Task form modal */}
       {editingTask && (

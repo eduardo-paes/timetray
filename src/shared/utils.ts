@@ -8,12 +8,29 @@ export function nowIso(): string {
   return new Date().toISOString()
 }
 
-export function todayString(): string {
-  return new Date().toISOString().slice(0, 10)
+function dateToString(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function toDateString(iso: string): string {
-  return iso.slice(0, 10)
+export function todayString(): string {
+  return dateToString(new Date())
+}
+
+export function daysAgo(n: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return dateToString(d)
+}
+
+export function isoToLocalDate(iso: string): string {
+  return dateToString(new Date(iso))
+}
+
+export function localDayBounds(dateStr: string): { start: string; end: string } {
+  return {
+    start: new Date(`${dateStr}T00:00:00`).toISOString(),
+    end: new Date(`${dateStr}T23:59:59.999`).toISOString(),
+  }
 }
 
 export function formatDuration(totalSeconds: number): string {
