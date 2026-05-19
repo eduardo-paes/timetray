@@ -174,8 +174,9 @@ export class TrayAdapter {
     if (!tray) return
     if (activeSession) {
       const activeTask = tasks.find((t) => t.id === activeSession.taskId)
+      const label = activeTask?.name ?? activeSession.title ?? 'Tracking'
       const elapsed = elapsedSeconds(activeSession)
-      await tray.setTooltip(`TimeTray — ${activeTask?.name ?? 'Tracking'} ${formatDurationShort(elapsed)}`)
+      await tray.setTooltip(`TimeTray — ${label} ${formatDurationShort(elapsed)}`)
     } else {
       await tray.setTooltip('TimeTray — No active task')
     }

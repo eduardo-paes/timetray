@@ -65,6 +65,24 @@ export class SessionRepository {
     return (await this.findById(id))!
   }
 
+  // Ends any active session and starts a new one with the given title and/or task.
+  // At least one of title/taskId should be set; both null is allowed but produces a
+  // session that's invisible in the UI.
+  async startSession(
+    opts: { title: string | null; taskId?: string | null },
+    source: WorkSession['source'],
+  ): Promise<WorkSession> {
+    const now = nowIso()
+    const id = generateId()
+    await this.db.execute('UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL', [now])
+    await this.db.execute(
+      `INSERT INTO sessions (id, task_id, started_at, ended_at, source, title, created_at)
+       VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+      [id, opts.taskId ?? null, now, source, opts.title, now],
+    )
+    return (await this.findById(id))!
+  }
+
   async end(sessionId: string): Promise<WorkSession> {
     await this.db.execute('UPDATE sessions SET ended_at = ? WHERE id = ?', [nowIso(), sessionId])
     return (await this.findById(sessionId))!
@@ -74,9 +92,32 @@ export class SessionRepository {
     await this.db.execute('UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL', [nowIso()])
   }
 
+  async resume(id: string): Promise<WorkSession> {
+    const session = await this.findById(id)
+    if (!session) throw new Error(`Session ${id} not found`)
+    if (!session.endedAt) return session
+
+    // Preserve the elapsed count: shift started_at forward so (now - started_at) equals
+    // the elapsed time the session had when it ended. The wall-clock gap becomes a "pause".
+    const elapsedMs = new Date(session.endedAt).getTime() - new Date(session.startedAt).getTime()
+    const now = nowIso()
+    const newStartedAt = new Date(Date.now() - elapsedMs).toISOString()
+
+    await this.db.execute(
+      'UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL AND id != ?',
+      [now, id],
+    )
+    await this.db.execute(
+      'UPDATE sessions SET started_at = ?, ended_at = NULL WHERE id = ?',
+      [newStartedAt, id],
+    )
+
+    return (await this.findById(id))!
+  }
+
   async update(
     id: string,
-    data: { description?: string | null; taskId?: string },
+    data: { description?: string | null; taskId?: string | null; title?: string | null },
   ): Promise<WorkSession> {
     const sets: string[] = []
     const values: unknown[] = []
@@ -84,9 +125,13 @@ export class SessionRepository {
       sets.push('description = ?')
       values.push(data.description ?? null)
     }
-    if (data.taskId !== undefined) {
+    if ('taskId' in data) {
       sets.push('task_id = ?')
-      values.push(data.taskId)
+      values.push(data.taskId ?? null)
+    }
+    if ('title' in data) {
+      sets.push('title = ?')
+      values.push(data.title ?? null)
     }
     if (sets.length > 0) {
       values.push(id)
@@ -105,16 +150,26 @@ export class SessionRepository {
 
   async insertImported(session: {
     id: string
-    taskId: string
+    taskId: string | null
     startedAt: string
     endedAt: string
     source: string
     description: string | null
+    title: string | null
   }): Promise<void> {
     await this.db.execute(
-      `INSERT OR IGNORE INTO sessions (id, task_id, started_at, ended_at, source, description, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [session.id, session.taskId, session.startedAt, session.endedAt, session.source, session.description, nowIso()],
+      `INSERT OR IGNORE INTO sessions (id, task_id, started_at, ended_at, source, description, title, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        session.id,
+        session.taskId,
+        session.startedAt,
+        session.endedAt,
+        session.source,
+        session.description,
+        session.title,
+        nowIso(),
+      ],
     )
   }
 

@@ -2,7 +2,44 @@ import { SessionRepository } from '../../infrastructure/persistence/SessionRepos
 import { CalendarDay, TaskSlice } from '../../domain/calendar/CalendarDay'
 import { DaySummary } from '../../domain/summary/DaySummary'
 import { Task } from '../../domain/task/Task'
-import { WorkSession, elapsedSeconds } from '../../domain/session/WorkSession'
+import { WorkSession, elapsedSeconds, sessionLabel } from '../../domain/session/WorkSession'
+
+interface Bucket {
+  name: string
+  color: string | null
+  seconds: number
+}
+
+// Group sessions by (taskId, title). Each bucket carries the title-first display
+// label derived from sessionLabel(). Used by both day summary and month calendar.
+function aggregateByLabel(
+  sessions: WorkSession[],
+  taskMap: Map<string, Task>,
+): { buckets: Map<string, Bucket>; totalSeconds: number } {
+  const buckets = new Map<string, Bucket>()
+  let totalSeconds = 0
+
+  for (const s of sessions) {
+    const secs = elapsedSeconds(s)
+    totalSeconds += secs
+
+    const key = `${s.taskId ?? ''}\0${s.title ?? ''}`
+    const existing = buckets.get(key)
+    if (existing) {
+      existing.seconds += secs
+      continue
+    }
+
+    const { primary, secondary, color } = sessionLabel(s, s.taskId ? taskMap.get(s.taskId) : undefined)
+    buckets.set(key, {
+      name: secondary ? `${primary} — ${secondary}` : primary,
+      color,
+      seconds: secs,
+    })
+  }
+
+  return { buckets, totalSeconds }
+}
 
 export class HistoryService {
   constructor(private sessionRepo: SessionRepository) {}
@@ -14,21 +51,13 @@ export class HistoryService {
   async getDaySummary(dateStr: string, tasks: Task[]): Promise<DaySummary> {
     const sessions = await this.sessionRepo.findByDate(dateStr)
     const taskMap = new Map(tasks.map((t) => [t.id, t]))
+    const { buckets, totalSeconds } = aggregateByLabel(sessions, taskMap)
 
-    const byTask = new Map<string, number>()
-    let totalSeconds = 0
-
-    for (const s of sessions) {
-      const secs = elapsedSeconds(s)
-      totalSeconds += secs
-      byTask.set(s.taskId, (byTask.get(s.taskId) ?? 0) + secs)
-    }
-
-    const taskBreakdown = Array.from(byTask.entries())
-      .map(([taskId, seconds]) => ({
-        task: taskMap.get(taskId) ?? { id: taskId, name: 'Unknown', color: null },
-        seconds,
-        percentage: totalSeconds > 0 ? Math.round((seconds / totalSeconds) * 100) : 0,
+    const taskBreakdown = Array.from(buckets.entries())
+      .map(([id, b]) => ({
+        task: { id, name: b.name, color: b.color },
+        seconds: b.seconds,
+        percentage: totalSeconds > 0 ? Math.round((b.seconds / totalSeconds) * 100) : 0,
       }))
       .sort((a, b) => b.seconds - a.seconds)
 
@@ -59,20 +88,14 @@ export class HistoryService {
     const days: CalendarDay[] = []
     for (let d = 1; d <= lastDay; d++) {
       const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-      const daySessions = byDate.get(dateStr) ?? []
-      const byTask = new Map<string, number>()
-      let totalSeconds = 0
+      const { buckets, totalSeconds } = aggregateByLabel(byDate.get(dateStr) ?? [], taskMap)
 
-      for (const s of daySessions) {
-        const secs = elapsedSeconds(s)
-        totalSeconds += secs
-        byTask.set(s.taskId, (byTask.get(s.taskId) ?? 0) + secs)
-      }
-
-      const taskBreakdown: TaskSlice[] = Array.from(byTask.entries()).map(([taskId, seconds]) => {
-        const task = taskMap.get(taskId)
-        return { taskId, taskName: task?.name ?? 'Unknown', color: task?.color ?? null, seconds }
-      })
+      const taskBreakdown: TaskSlice[] = Array.from(buckets.entries()).map(([key, b]) => ({
+        taskId: key,
+        taskName: b.name,
+        color: b.color,
+        seconds: b.seconds,
+      }))
 
       days.push({ date: dateStr, totalSeconds, taskBreakdown, hasActivity: totalSeconds > 0 })
     }

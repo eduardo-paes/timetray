@@ -9,6 +9,7 @@ import { TaskForm } from '../../components/TaskForm/TaskForm'
 import { useTimer } from '../../hooks/useTimer'
 import { formatDuration, todayString } from '../../../shared/utils'
 import { Task } from '../../../domain/task/Task'
+import { sessionLabel } from '../../../domain/session/WorkSession'
 import { HistoryService } from '../../../application/services/HistoryService'
 import { DayOverview } from '../../components/DayOverview/DayOverview'
 import { SessionRepository } from '../../../infrastructure/persistence/SessionRepository'
@@ -102,15 +103,29 @@ export function DashboardLayout() {
 
   async function handleUpdateSession(
     id: string,
-    data: { description?: string | null; taskId?: string },
+    data: { description?: string | null; taskId?: string | null; title?: string | null },
   ) {
     await sessionService.updateSession(id, data)
     await loadDayData(store.selectedDate)
   }
 
+  async function handleStartSession(title: string, taskId: string | null) {
+    const session = await sessionService.startSession(
+      { title: title || null, taskId },
+      'dashboard',
+    )
+    store.setActiveSession(session)
+  }
+
   async function handleDeleteSession(id: string) {
     await sessionService.deleteSession(id)
     if (store.activeSession?.id === id) store.setActiveSession(null)
+    await loadDayData(store.selectedDate)
+  }
+
+  async function handleResumeSession(id: string) {
+    const session = await sessionService.resumeSession(id)
+    store.setActiveSession(session)
     await loadDayData(store.selectedDate)
   }
 
@@ -158,24 +173,37 @@ export function DashboardLayout() {
           {/* Main area */}
           <main className="flex-1 flex flex-col overflow-hidden">
             {/* Header */}
-            <header className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 flex-shrink-0">
-              <div>
+            <header className="flex items-center justify-between gap-4 px-8 py-5 border-b border-obs-500/60 flex-shrink-0">
+              <div className="flex-1 min-w-0">
                 <div className="text-[10px] text-steel-disabled uppercase tracking-widest mb-1">
                   Now Tracking
                 </div>
-                {activeTask ? (
-                  <div
-                    className="text-lg font-semibold"
-                    style={{ color: activeTask.color ?? '#C87A2B' }}
-                  >
-                    {activeTask.name}
-                  </div>
+                {store.activeSession ? (
+                  (() => {
+                    const { primary, secondary, color } = sessionLabel(
+                      store.activeSession,
+                      activeTask,
+                    )
+                    const tooltip = secondary ? `${primary} — ${secondary}` : primary
+                    return (
+                      <div
+                        className="text-lg font-semibold truncate"
+                        style={{ color: color ?? '#C87A2B' }}
+                        title={tooltip}
+                      >
+                        {primary}
+                        {secondary && (
+                          <span className="text-steel-muted font-normal"> — {secondary}</span>
+                        )}
+                      </div>
+                    )
+                  })()
                 ) : (
                   <div className="text-lg font-semibold text-steel-disabled">Nothing tracked</div>
                 )}
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 flex-shrink-0">
                 {store.activeSession && (
                   <>
                     <div className="text-5xl font-mono font-bold tabular-nums text-steel-primary tracking-tight">
@@ -233,6 +261,8 @@ export function DashboardLayout() {
               tasks={store.tasks}
               onUpdateSession={handleUpdateSession}
               onDeleteSession={handleDeleteSession}
+              onStartSession={handleStartSession}
+              onResumeSession={handleResumeSession}
             />
           </aside>
         </>

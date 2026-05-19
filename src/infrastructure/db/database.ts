@@ -63,6 +63,34 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
     version: 3,
     sql: `ALTER TABLE sessions ADD COLUMN description TEXT;`,
   },
+  {
+    // Make task_id nullable and add a title column. SQLite can't drop NOT NULL
+    // in-place, so recreate the table and copy rows over.
+    version: 4,
+    sql: `
+      CREATE TABLE sessions_new (
+        id          TEXT PRIMARY KEY,
+        task_id     TEXT,
+        started_at  TEXT NOT NULL,
+        ended_at    TEXT,
+        source      TEXT NOT NULL,
+        description TEXT,
+        title       TEXT,
+        created_at  TEXT NOT NULL,
+        FOREIGN KEY(task_id) REFERENCES tasks(id)
+      );
+
+      INSERT INTO sessions_new (id, task_id, started_at, ended_at, source, description, created_at)
+        SELECT id, task_id, started_at, ended_at, source, description, created_at FROM sessions;
+
+      DROP TABLE sessions;
+      ALTER TABLE sessions_new RENAME TO sessions;
+
+      CREATE INDEX IF NOT EXISTS idx_sessions_task_id    ON sessions(task_id);
+      CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON sessions(started_at);
+      CREATE INDEX IF NOT EXISTS idx_sessions_ended_at   ON sessions(ended_at);
+    `,
+  },
 ]
 
 async function runMigrations(db: Database): Promise<void> {

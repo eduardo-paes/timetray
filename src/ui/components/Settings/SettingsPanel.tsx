@@ -92,15 +92,16 @@ function ExportModal({ onClose }: { onClose: () => void }) {
       const sessions = await sessionService.getSessionsByDateRange(fromDate, toDate)
       const completed = sessions.filter((s) => s.endedAt !== null)
 
-      const header = 'id,task_name,started_at,ended_at,source,description'
+      const header = 'id,task_name,started_at,ended_at,source,description,title'
       const rows = completed.map((s) =>
         [
           escapeCsv(s.id),
-          escapeCsv(taskMap.get(s.taskId) ?? s.taskId),
+          escapeCsv(s.taskId ? (taskMap.get(s.taskId) ?? s.taskId) : ''),
           escapeCsv(s.startedAt),
           escapeCsv(s.endedAt!),
           escapeCsv(s.source),
           escapeCsv(s.description),
+          escapeCsv(s.title),
         ].join(','),
       )
       const csv = [header, ...rows].join('\n')
@@ -185,18 +186,29 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
     try {
       const tasksByName = new Map(store.tasks.map((t) => [t.name.toLowerCase(), t.id]))
 
-      const rows: Array<{ taskId: string; startedAt: string; endedAt: string; source: string; description: string | null }> = []
+      const rows: Array<{
+        taskId: string | null
+        startedAt: string
+        endedAt: string
+        source: string
+        description: string | null
+        title: string | null
+      }> = []
 
       for (const row of preview.rows) {
-        const [, taskName, startedAt, endedAt, source, description] = row
-        const nameKey = taskName.trim().toLowerCase()
-        let taskId = tasksByName.get(nameKey)
+        const [, taskName, startedAt, endedAt, source, description, title] = row
+        const trimmedName = taskName?.trim() ?? ''
+        let taskId: string | null = null
 
-        if (!taskId) {
-          const newTask = await taskService.createTask({ name: taskName.trim(), color: '#7B8794' })
-          store.upsertTask(newTask)
-          taskId = newTask.id
-          tasksByName.set(nameKey, taskId)
+        if (trimmedName) {
+          const nameKey = trimmedName.toLowerCase()
+          taskId = tasksByName.get(nameKey) ?? null
+          if (!taskId) {
+            const newTask = await taskService.createTask({ name: trimmedName, color: '#7B8794' })
+            store.upsertTask(newTask)
+            taskId = newTask.id
+            tasksByName.set(nameKey, taskId)
+          }
         }
 
         rows.push({
@@ -205,6 +217,7 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
           endedAt: endedAt.trim(),
           source: source?.trim() || 'import',
           description: description?.trim() || null,
+          title: title?.trim() || null,
         })
       }
 

@@ -9,6 +9,13 @@ export class SessionService {
     return this.sessionRepo.switchToTask(taskId, source)
   }
 
+  async startSession(
+    opts: { title: string | null; taskId?: string | null },
+    source: SessionSource = 'dashboard',
+  ): Promise<WorkSession> {
+    return this.sessionRepo.startSession(opts, source)
+  }
+
   async stopTracking(): Promise<void> {
     this.sessionRepo.endAll()
   }
@@ -27,13 +34,17 @@ export class SessionService {
 
   async updateSession(
     id: string,
-    data: { description?: string | null; taskId?: string },
+    data: { description?: string | null; taskId?: string | null; title?: string | null },
   ): Promise<WorkSession> {
     return this.sessionRepo.update(id, data)
   }
 
   async deleteSession(id: string): Promise<void> {
     return this.sessionRepo.delete(id)
+  }
+
+  async resumeSession(id: string): Promise<WorkSession> {
+    return this.sessionRepo.resume(id)
   }
 
   async recoverCrashedSessions(appStartTime: string): Promise<number> {
@@ -50,11 +61,12 @@ export class SessionService {
 
   async importSessions(
     rows: Array<{
-      taskId: string
+      taskId: string | null
       startedAt: string
       endedAt: string
       source: string
       description: string | null
+      title: string | null
     }>,
   ): Promise<void> {
     for (const row of rows) {
