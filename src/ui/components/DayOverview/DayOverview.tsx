@@ -11,7 +11,7 @@ interface SessionGroup {
 }
 
 function groupByDescription(sessions: WorkSession[]): SessionGroup[] {
-  const named = new Map<string, { totalSeconds: number; count: number }>()
+  const named = new Map<string, { label: string; totalSeconds: number; count: number }>()
   let unnamedSeconds = 0
   let unnamedCount = 0
 
@@ -19,17 +19,17 @@ function groupByDescription(sessions: WorkSession[]): SessionGroup[] {
     if (!s.endedAt) continue
     const dur = elapsedSeconds(s)
     if (s.description?.trim()) {
-      const key = s.description.trim()
-      const prev = named.get(key) ?? { totalSeconds: 0, count: 0 }
-      named.set(key, { totalSeconds: prev.totalSeconds + dur, count: prev.count + 1 })
+      const label = s.description.trim()
+      const key = label.toLowerCase()
+      const prev = named.get(key) ?? { label, totalSeconds: 0, count: 0 }
+      named.set(key, { label: prev.label, totalSeconds: prev.totalSeconds + dur, count: prev.count + 1 })
     } else {
       unnamedSeconds += dur
       unnamedCount++
     }
   }
 
-  const groups: SessionGroup[] = [...named.entries()]
-    .map(([label, v]) => ({ label, ...v }))
+  const groups: SessionGroup[] = [...named.values()]
     .sort((a, b) => b.totalSeconds - a.totalSeconds)
 
   if (unnamedCount > 0) {
