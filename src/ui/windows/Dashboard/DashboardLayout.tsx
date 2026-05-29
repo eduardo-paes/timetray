@@ -226,7 +226,7 @@ export function DashboardLayout() {
                 })}
             </div>
 
-            <DayOverview summary={store.daySummary} />
+            <DayOverview summary={store.daySummary} sessions={store.daySessions} />
           </main>
 
           {/* Right sidebar */}
