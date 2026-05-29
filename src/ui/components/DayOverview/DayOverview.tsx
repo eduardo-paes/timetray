@@ -1,43 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { DaySummary } from '../../../domain/summary/DaySummary'
-import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
+import { WorkSession } from '../../../domain/session/WorkSession'
 import { formatDuration } from '../../../shared/utils'
-
-interface SessionGroup {
-  label: string
-  totalSeconds: number
-  count: number
-}
-
-function groupByDescription(sessions: WorkSession[]): SessionGroup[] {
-  const named = new Map<string, { label: string; totalSeconds: number; count: number }>()
-  let unnamedSeconds = 0
-  let unnamedCount = 0
-
-  for (const s of sessions) {
-    if (!s.endedAt) continue
-    const dur = elapsedSeconds(s)
-    if (s.description?.trim()) {
-      const label = s.description.trim()
-      const key = label.toLowerCase()
-      const prev = named.get(key) ?? { label, totalSeconds: 0, count: 0 }
-      named.set(key, { label: prev.label, totalSeconds: prev.totalSeconds + dur, count: prev.count + 1 })
-    } else {
-      unnamedSeconds += dur
-      unnamedCount++
-    }
-  }
-
-  const groups: SessionGroup[] = [...named.values()]
-    .sort((a, b) => b.totalSeconds - a.totalSeconds)
-
-  if (unnamedCount > 0) {
-    groups.push({ label: '(no description)', totalSeconds: unnamedSeconds, count: unnamedCount })
-  }
-
-  return groups
-}
+import { groupByDescription } from './groupByDescription'
 
 interface Props {
   summary: DaySummary | null
@@ -46,6 +12,16 @@ interface Props {
 
 export function DayOverview({ summary, sessions }: Props) {
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+
+  const sessionsByTaskId = useMemo(() => {
+    const map = new Map<string, WorkSession[]>()
+    for (const s of sessions) {
+      const list = map.get(s.taskId) ?? []
+      list.push(s)
+      map.set(s.taskId, list)
+    }
+    return map
+  }, [sessions])
 
   if (!summary || summary.totalSeconds === 0) {
     return (
@@ -79,12 +55,14 @@ export function DayOverview({ summary, sessions }: Props) {
         <div className="space-y-3">
           {summary.taskBreakdown.map(({ task, seconds, percentage }) => {
             const isExpanded = expandedTaskId === task.id
-            const taskSessions = sessions.filter((s) => s.taskId === task.id)
-            const groups = isExpanded ? groupByDescription(taskSessions) : []
+            const groups = isExpanded ? groupByDescription(sessionsByTaskId.get(task.id) ?? []) : []
 
             return (
               <div key={task.id} className="space-y-1">
                 <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={`task-sessions-${task.id}`}
                   onClick={() => setExpandedTaskId(isExpanded ? null : task.id)}
                   className="w-full flex justify-between items-center text-xs text-left hover:opacity-80 transition-opacity"
                 >
@@ -114,6 +92,7 @@ export function DayOverview({ summary, sessions }: Props) {
                   />
                 </div>
                 <div
+                  id={`task-sessions-${task.id}`}
                   className={`grid transition-[grid-template-rows] duration-200 ease-in-out ${
                     isExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                   }`}
@@ -121,7 +100,7 @@ export function DayOverview({ summary, sessions }: Props) {
                   <div className="overflow-hidden">
                     <div className="pt-2 pb-1 pl-9 space-y-1.5">
                       {groups.length === 0 ? (
-                        <div className="text-xs text-steel-disabled italic">Sem sessões registradas</div>
+                        <div className="text-xs text-steel-disabled italic">No sessions recorded</div>
                       ) : (
                         groups.map((group) => (
                           <div key={group.label} className="flex justify-between items-center text-xs">
