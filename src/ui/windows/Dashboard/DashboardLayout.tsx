@@ -104,7 +104,10 @@ export function DashboardLayout() {
     id: string,
     data: { description?: string | null; taskId?: string },
   ) {
-    await sessionService.updateSession(id, data)
+    const updated = await sessionService.updateSession(id, data)
+    if (store.activeSession?.id === id) {
+      store.setActiveSession(updated)
+    }
     await loadDayData(store.selectedDate)
   }
 
