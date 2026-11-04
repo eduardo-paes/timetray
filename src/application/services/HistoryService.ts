@@ -1,6 +1,5 @@
 import { SessionRepository } from '../../infrastructure/persistence/SessionRepository'
 import { CalendarDay, TaskSlice } from '../../domain/calendar/CalendarDay'
-import { DaySummary } from '../../domain/summary/DaySummary'
 import { Task } from '../../domain/task/Task'
 import { WorkSession, elapsedSeconds } from '../../domain/session/WorkSession'
 
@@ -9,36 +8,6 @@ export class HistoryService {
 
   async getDaySessions(dateStr: string): Promise<WorkSession[]> {
     return this.sessionRepo.findByDate(dateStr)
-  }
-
-  async getDaySummary(dateStr: string, tasks: Task[]): Promise<DaySummary> {
-    const sessions = await this.sessionRepo.findByDate(dateStr)
-    const taskMap = new Map(tasks.map((t) => [t.id, t]))
-
-    const byTask = new Map<string, number>()
-    let totalSeconds = 0
-
-    for (const s of sessions) {
-      const secs = elapsedSeconds(s)
-      totalSeconds += secs
-      byTask.set(s.taskId, (byTask.get(s.taskId) ?? 0) + secs)
-    }
-
-    const taskBreakdown = Array.from(byTask.entries())
-      .map(([taskId, seconds]) => ({
-        task: taskMap.get(taskId) ?? { id: taskId, name: 'Unknown', color: null },
-        seconds,
-        percentage: totalSeconds > 0 ? Math.round((seconds / totalSeconds) * 100) : 0,
-      }))
-      .sort((a, b) => b.seconds - a.seconds)
-
-    return {
-      date: dateStr,
-      totalSeconds,
-      taskBreakdown,
-      sessionCount: sessions.length,
-      longestStreak: this.computeLongestStreak(sessions),
-    }
   }
 
   async getMonthCalendar(year: number, month: number, tasks: Task[]): Promise<CalendarDay[]> {
@@ -77,14 +46,5 @@ export class HistoryService {
       days.push({ date: dateStr, totalSeconds, taskBreakdown, hasActivity: totalSeconds > 0 })
     }
     return days
-  }
-
-  private computeLongestStreak(sessions: WorkSession[]): number {
-    let longest = 0
-    for (const s of sessions) {
-      const secs = elapsedSeconds(s)
-      if (secs > longest) longest = secs
-    }
-    return longest
   }
 }

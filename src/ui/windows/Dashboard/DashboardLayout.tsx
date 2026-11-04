@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
 import { SettingsPanel } from '../../components/Settings/SettingsPanel'
 import { useAppStore } from '../../../app/store/appStore'
@@ -13,6 +13,7 @@ import { HistoryService } from '../../../application/services/HistoryService'
 import { DayOverview } from '../../components/DayOverview/DayOverview'
 import { SessionRepository } from '../../../infrastructure/persistence/SessionRepository'
 import { getDb } from '../../../infrastructure/db/database'
+import { buildDaySummary } from '../../../domain/summary/DaySummary'
 
 export function DashboardLayout() {
   const store = useAppStore()
@@ -21,20 +22,26 @@ export function DashboardLayout() {
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
   const [showSettings, setShowSettings] = useState(false)
 
+  const dayLoadSeq = useRef(0)
+
   const activeTask = store.tasks.find((t) => t.id === store.activeSession?.taskId)
 
+  // Derived from daySessions so any session mutation recomputes it; `elapsed` keeps the
+  // active session's share ticking in sync with the sidebar.
+  const daySummary = useMemo(
+    () => buildDaySummary(store.selectedDate, store.daySessions, store.tasks),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store.selectedDate, store.daySessions, store.tasks, elapsed],
+  )
+
   async function loadDayData(dateStr: string) {
+    const seq = ++dayLoadSeq.current
     const db = await getDb()
-    const sessionRepo = new SessionRepository(db)
-    const historyService = new HistoryService(sessionRepo)
-
-    const [sessions, summary] = await Promise.all([
-      historyService.getDaySessions(dateStr),
-      historyService.getDaySummary(dateStr, store.tasks),
-    ])
-
+    const historyService = new HistoryService(new SessionRepository(db))
+    const sessions = await historyService.getDaySessions(dateStr)
+    // Drop stale responses when the user switches days faster than the query resolves
+    if (seq !== dayLoadSeq.current) return
     store.setDaySessions(sessions)
-    store.setDaySummary(summary)
   }
 
   async function loadCalendar(year: number, month: number) {
@@ -57,6 +64,11 @@ export function DashboardLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.viewedMonth.year, store.viewedMonth.month, store.isReady])
 
+  async function refreshSessions() {
+    const { year, month } = store.viewedMonth
+    await Promise.all([loadDayData(store.selectedDate), loadCalendar(year, month)])
+  }
+
   // Reload today when active session changes (new session started)
   useEffect(() => {
     if (!store.isReady) return
@@ -64,6 +76,7 @@ export function DashboardLayout() {
     if (store.selectedDate === today) {
       loadDayData(today)
     }
+    loadCalendar(store.viewedMonth.year, store.viewedMonth.month)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.activeSession?.id])
 
@@ -108,13 +121,18 @@ export function DashboardLayout() {
     if (store.activeSession?.id === id) {
       store.setActiveSession(updated)
     }
-    await loadDayData(store.selectedDate)
+    await refreshSessions()
   }
 
   async function handleDeleteSession(id: string) {
     await sessionService.deleteSession(id)
     if (store.activeSession?.id === id) store.setActiveSession(null)
-    await loadDayData(store.selectedDate)
+    await refreshSessions()
+  }
+
+  async function handleResumeSession(id: string) {
+    const session = await sessionService.resumeSession(id)
+    store.setActiveSession(session)
   }
 
   function handlePrevMonth() {
@@ -152,10 +170,7 @@ export function DashboardLayout() {
       </aside>
 
       {showSettings ? (
-        <SettingsPanel
-          onClose={() => setShowSettings(false)}
-          onSessionsChanged={() => loadDayData(store.selectedDate)}
-        />
+        <SettingsPanel onClose={() => setShowSettings(false)} onSessionsChanged={refreshSessions} />
       ) : (
         <>
           {/* Main area */}
@@ -220,13 +235,18 @@ export function DashboardLayout() {
                         style={{ backgroundColor: task.color ?? '#7B8794' }}
                       />
                       {task.name}
-                      {isActive && <Play size={10} className="text-copper animate-pulse fill-current stroke-0" />}
+                      {isActive && (
+                        <Play
+                          size={10}
+                          className="text-copper animate-pulse fill-current stroke-0"
+                        />
+                      )}
                     </button>
                   )
                 })}
             </div>
 
-            <DayOverview summary={store.daySummary} sessions={store.daySessions} />
+            <DayOverview summary={daySummary} sessions={store.daySessions} />
           </main>
 
           {/* Right sidebar */}
@@ -236,6 +256,7 @@ export function DashboardLayout() {
               tasks={store.tasks}
               onUpdateSession={handleUpdateSession}
               onDeleteSession={handleDeleteSession}
+              onResumeSession={handleResumeSession}
             />
           </aside>
         </>

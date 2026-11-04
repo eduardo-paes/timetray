@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { Task } from '../../domain/task/Task'
 import { WorkSession } from '../../domain/session/WorkSession'
-import { DaySummary } from '../../domain/summary/DaySummary'
 import { CalendarDay } from '../../domain/calendar/CalendarDay'
 import { todayString } from '../../shared/utils'
 
@@ -22,9 +21,6 @@ export interface AppState {
 
   viewedMonth: { year: number; month: number }
   setViewedMonth: (year: number, month: number) => void
-
-  daySummary: DaySummary | null
-  setDaySummary: (summary: DaySummary | null) => void
 
   daySessions: WorkSession[]
   setDaySessions: (sessions: WorkSession[]) => void
@@ -66,9 +62,6 @@ export const useAppStore = create<AppState>((set) => ({
 
   viewedMonth: { year: _year, month: _month },
   setViewedMonth: (year, month) => set({ viewedMonth: { year, month } }),
-
-  daySummary: null,
-  setDaySummary: (summary) => set({ daySummary: summary }),
 
   daySessions: [],
   setDaySessions: (daySessions) => set({ daySessions }),

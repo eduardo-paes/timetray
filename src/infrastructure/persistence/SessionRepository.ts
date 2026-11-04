@@ -40,15 +40,19 @@ export class SessionRepository {
     return rows.map(rowToSession)
   }
 
-  async switchToTask(taskId: string, source: WorkSession['source']): Promise<WorkSession> {
+  async switchToTask(
+    taskId: string,
+    source: WorkSession['source'],
+    description: string | null = null,
+  ): Promise<WorkSession> {
     const now = nowIso()
     const newId = generateId()
 
     await this.db.execute('UPDATE sessions SET ended_at = ? WHERE ended_at IS NULL', [now])
     await this.db.execute(
-      `INSERT INTO sessions (id, task_id, started_at, ended_at, source, created_at)
-       VALUES (?, ?, ?, NULL, ?, ?)`,
-      [newId, taskId, now, source, now],
+      `INSERT INTO sessions (id, task_id, started_at, ended_at, source, description, created_at)
+       VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+      [newId, taskId, now, source, description, now],
     )
 
     return (await this.findById(newId))!

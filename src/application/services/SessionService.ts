@@ -9,8 +9,14 @@ export class SessionService {
     return this.sessionRepo.switchToTask(taskId, source)
   }
 
+  async resumeSession(sessionId: string): Promise<WorkSession> {
+    const session = await this.sessionRepo.findById(sessionId)
+    if (!session) throw new Error(`Session ${sessionId} not found`)
+    return this.sessionRepo.switchToTask(session.taskId, 'dashboard', session.description)
+  }
+
   async stopTracking(): Promise<void> {
-    this.sessionRepo.endAll()
+    return this.sessionRepo.endAll()
   }
 
   async getActiveSession(): Promise<WorkSession | null> {

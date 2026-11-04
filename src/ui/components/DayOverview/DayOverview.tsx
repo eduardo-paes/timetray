@@ -6,7 +6,7 @@ import { formatDuration } from '../../../shared/utils'
 import { groupByDescription } from './groupByDescription'
 
 interface Props {
-  summary: DaySummary | null
+  summary: DaySummary
   sessions: WorkSession[]
 }
 
@@ -23,7 +23,7 @@ export function DayOverview({ summary, sessions }: Props) {
     return map
   }, [sessions])
 
-  if (!summary || summary.totalSeconds === 0) {
+  if (summary.totalSeconds === 0) {
     return (
       <div className="flex-1 flex items-center justify-center text-steel-disabled text-sm">
         <p>Select a day in the calendar or switch tasks above.</p>

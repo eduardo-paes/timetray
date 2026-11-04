@@ -280,7 +280,6 @@ function ClearModal({ onClose, onCleared }: { onClose: () => void; onCleared: ()
       }
       await sessionService.clearAllSessions()
       store.setDaySessions([])
-      store.setDaySummary(null)
       onCleared()
       onClose()
     } catch (e) {

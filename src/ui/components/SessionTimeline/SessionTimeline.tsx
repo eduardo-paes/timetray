@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Circle } from 'lucide-react'
+import { Circle, Play } from 'lucide-react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
 import { formatDuration } from '../../../shared/utils'
@@ -9,8 +9,12 @@ import { useAppStore } from '../../../app/store/appStore'
 interface Props {
   sessions: WorkSession[]
   tasks: Task[]
-  onUpdateSession: (id: string, data: { description?: string | null; taskId?: string }) => Promise<void>
+  onUpdateSession: (
+    id: string,
+    data: { description?: string | null; taskId?: string },
+  ) => Promise<void>
   onDeleteSession: (id: string) => Promise<void>
+  onResumeSession: (id: string) => Promise<void>
 }
 
 function formatTime(iso: string): string {
@@ -18,7 +22,13 @@ function formatTime(iso: string): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
-export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSession }: Props) {
+export function SessionTimeline({
+  sessions,
+  tasks,
+  onUpdateSession,
+  onDeleteSession,
+  onResumeSession,
+}: Props) {
   const taskMap = new Map(tasks.map((t) => [t.id, t]))
   const activeSession = useAppStore((s) => s.activeSession)
   const liveElapsed = useTimer()
@@ -64,6 +74,16 @@ export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSess
     }
   }
 
+  async function handleResume(id: string) {
+    setSaving(true)
+    try {
+      await onResumeSession(id)
+      setSelectedId(null)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const enabledTasks = tasks.filter((t) => t.enabled)
 
   return (
@@ -73,13 +93,25 @@ export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSess
         const isActive = session.id === activeSession?.id
         const secs = isActive ? liveElapsed : elapsedSeconds(session)
         const isSelected = session.id === selectedId
+        const canResume = !isActive && !!task?.enabled
+        const toggleEdit = () => (isSelected ? closeEdit() : openEdit(session))
 
         return (
           <div key={session.id} className="session-card rounded-[8px]">
-            {/* Row header */}
-            <button
-              onClick={() => (isSelected ? closeEdit() : openEdit(session))}
-              className={`w-full flex items-center gap-2 px-2.5 py-2 text-xs transition-colors text-left rounded-[8px] ${
+            {/* Row header — a div so the Resume button can nest without invalid button-in-button */}
+            <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={isSelected}
+              onClick={toggleEdit}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  toggleEdit()
+                }
+              }}
+              className={`group w-full flex items-center gap-2 px-2.5 py-2 text-xs transition-colors text-left rounded-[8px] cursor-pointer ${
                 isActive
                   ? 'bg-copper/[0.08] border border-copper/30'
                   : isSelected
@@ -105,13 +137,31 @@ export function SessionTimeline({ sessions, tasks, onUpdateSession, onDeleteSess
                   </div>
                 )}
               </div>
+              {canResume && (
+                <button
+                  type="button"
+                  title="Resume"
+                  aria-label="Resume"
+                  disabled={saving}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleResume(session.id)
+                  }}
+                  className="p-1 -my-1 rounded-[6px] text-steel-disabled hover:text-copper-bright hover:bg-copper/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0 disabled:pointer-events-none"
+                >
+                  <Play size={10} className="fill-current" />
+                </button>
+              )}
               <span className="text-steel-muted font-mono tabular-nums text-[11px] flex-shrink-0">
                 {formatDuration(secs)}
               </span>
               {isActive && (
-                <Circle size={8} className="text-copper animate-pulse fill-current stroke-0 flex-shrink-0" />
+                <Circle
+                  size={8}
+                  className="text-copper animate-pulse fill-current stroke-0 flex-shrink-0"
+                />
               )}
-            </button>
+            </div>
 
             <div
               className={`session-card-edit-form grid transition-[grid-template-rows] duration-200 ease-in-out ${
