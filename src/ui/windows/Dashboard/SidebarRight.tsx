@@ -1,6 +1,7 @@
 import { SessionTimeline } from '../../components/SessionTimeline/SessionTimeline'
 import { WorkSession } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
+import { SessionTimeChange } from '../../components/SessionResize/resizeSession'
 
 interface Props {
   daySessions: WorkSession[]
@@ -11,6 +12,7 @@ interface Props {
   ) => Promise<void>
   onDeleteSession: (id: string) => Promise<void>
   onResumeSession: (id: string) => Promise<void>
+  onResizeSessions: (changes: SessionTimeChange[]) => Promise<void>
 }
 
 export function SidebarRight({
@@ -19,6 +21,7 @@ export function SidebarRight({
   onUpdateSession,
   onDeleteSession,
   onResumeSession,
+  onResizeSessions,
 }: Props) {
   return (
     <div className="flex flex-col h-full p-4 gap-4 overflow-hidden">
@@ -35,6 +38,7 @@ export function SidebarRight({
           onUpdateSession={onUpdateSession}
           onDeleteSession={onDeleteSession}
           onResumeSession={onResumeSession}
+          onResizeSessions={onResizeSessions}
         />
       </div>
     </div>

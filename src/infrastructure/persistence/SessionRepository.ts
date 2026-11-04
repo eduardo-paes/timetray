@@ -99,6 +99,15 @@ export class SessionRepository {
     return (await this.findById(id))!
   }
 
+  async updateTimes(id: string, startedAt: string, endedAt: string | null): Promise<WorkSession> {
+    await this.db.execute('UPDATE sessions SET started_at = ?, ended_at = ? WHERE id = ?', [
+      startedAt,
+      endedAt,
+      id,
+    ])
+    return (await this.findById(id))!
+  }
+
   async delete(id: string): Promise<void> {
     await this.db.execute('DELETE FROM sessions WHERE id = ?', [id])
   }

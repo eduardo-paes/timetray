@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Circle, RotateCcw } from 'lucide-react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
-import { formatDuration } from '../../../shared/utils'
+import { formatDuration, formatTime } from '../../../shared/utils'
 import { useTimer } from '../../hooks/useTimer'
 import { useAppStore } from '../../../app/store/appStore'
+import { SessionResizeModal } from '../SessionResize/SessionResizeModal'
+import { SessionTimeChange } from '../SessionResize/resizeSession'
 
 interface Props {
   sessions: WorkSession[]
@@ -15,11 +17,7 @@ interface Props {
   ) => Promise<void>
   onDeleteSession: (id: string) => Promise<void>
   onResumeSession: (id: string) => Promise<void>
-}
-
-function formatTime(iso: string): string {
-  const d = new Date(iso)
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+  onResizeSessions: (changes: SessionTimeChange[]) => Promise<void>
 }
 
 export function SessionTimeline({
@@ -28,14 +26,17 @@ export function SessionTimeline({
   onUpdateSession,
   onDeleteSession,
   onResumeSession,
+  onResizeSessions,
 }: Props) {
   const taskMap = new Map(tasks.map((t) => [t.id, t]))
   const activeSession = useAppStore((s) => s.activeSession)
+  const selectedDate = useAppStore((s) => s.selectedDate)
   const liveElapsed = useTimer()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draftTaskId, setDraftTaskId] = useState('')
   const [draftDescription, setDraftDescription] = useState('')
   const [saving, setSaving] = useState(false)
+  const [resizingId, setResizingId] = useState<string | null>(null)
 
   if (sessions.length === 0) {
     return <p className="text-steel-muted text-xs text-center py-4">No sessions</p>
@@ -84,7 +85,13 @@ export function SessionTimeline({
     }
   }
 
+  async function handleResize(changes: SessionTimeChange[]) {
+    await onResizeSessions(changes)
+    setSelectedId(null)
+  }
+
   const enabledTasks = tasks.filter((t) => t.enabled)
+  const canResize = sessions.length > 1
 
   return (
     <div className="space-y-1 overflow-y-auto">
@@ -209,17 +216,26 @@ export function SessionTimeline({
 
                   {/* Actions */}
                   <div className="flex items-center justify-between gap-2">
-                    {!isActive ? (
-                      <button
-                        onClick={() => handleDelete(session.id)}
-                        disabled={saving}
-                        className="text-[10px] text-red-400/70 hover:text-red-400 transition-colors disabled:opacity-40"
-                      >
-                        Delete
-                      </button>
-                    ) : (
-                      <span />
-                    )}
+                    <div className="flex items-center gap-3">
+                      {!isActive && (
+                        <button
+                          onClick={() => handleDelete(session.id)}
+                          disabled={saving}
+                          className="text-[10px] text-red-400/70 hover:text-red-400 transition-colors disabled:opacity-40"
+                        >
+                          Delete
+                        </button>
+                      )}
+                      {canResize && (
+                        <button
+                          onClick={() => setResizingId(session.id)}
+                          disabled={saving}
+                          className="text-[10px] text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
+                        >
+                          Resize
+                        </button>
+                      )}
+                    </div>
                     <div className="flex gap-1.5">
                       <button
                         onClick={closeEdit}
@@ -243,6 +259,17 @@ export function SessionTimeline({
           </div>
         )
       })}
+
+      {resizingId && (
+        <SessionResizeModal
+          sessions={sessions}
+          sessionId={resizingId}
+          selectedDate={selectedDate}
+          tasks={tasks}
+          onSave={handleResize}
+          onClose={() => setResizingId(null)}
+        />
+      )}
     </div>
   )
 }

@@ -130,6 +130,15 @@ export function DashboardLayout() {
     await refreshSessions()
   }
 
+  async function handleResizeSessions(
+    changes: Array<{ id: string; startedAt: string; endedAt: string | null }>,
+  ) {
+    const updated = await sessionService.resizeSessions(changes)
+    const active = updated.find((s) => s.id === store.activeSession?.id)
+    if (active) store.setActiveSession(active)
+    await refreshSessions()
+  }
+
   async function handleResumeSession(id: string) {
     const session = await sessionService.resumeSession(id)
     store.setActiveSession(session)
@@ -257,6 +266,7 @@ export function DashboardLayout() {
               onUpdateSession={handleUpdateSession}
               onDeleteSession={handleDeleteSession}
               onResumeSession={handleResumeSession}
+              onResizeSessions={handleResizeSessions}
             />
           </aside>
         </>

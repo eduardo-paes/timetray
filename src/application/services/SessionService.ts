@@ -38,6 +38,21 @@ export class SessionService {
     return this.sessionRepo.update(id, data)
   }
 
+  async resizeSessions(
+    changes: Array<{ id: string; startedAt: string; endedAt: string | null }>,
+  ): Promise<WorkSession[]> {
+    for (const c of changes) {
+      if (c.endedAt && new Date(c.endedAt) <= new Date(c.startedAt)) {
+        throw new Error(`Session ${c.id} would end before it starts`)
+      }
+    }
+    const updated: WorkSession[] = []
+    for (const c of changes) {
+      updated.push(await this.sessionRepo.updateTimes(c.id, c.startedAt, c.endedAt))
+    }
+    return updated
+  }
+
   async deleteSession(id: string): Promise<void> {
     return this.sessionRepo.delete(id)
   }

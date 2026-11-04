@@ -33,6 +33,10 @@ export function localDayBounds(dateStr: string): { start: string; end: string } 
   }
 }
 
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
 export function formatDuration(totalSeconds: number): string {
   if (totalSeconds < 60) return `${totalSeconds}s`
   const h = Math.floor(totalSeconds / 3600)
