@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Circle, Play } from 'lucide-react'
+import { Circle, RotateCcw } from 'lucide-react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
 import { formatDuration } from '../../../shared/utils'
@@ -149,7 +149,7 @@ export function SessionTimeline({
                   }}
                   className="p-1 -my-1 rounded-[6px] text-steel-disabled hover:text-copper-bright hover:bg-copper/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0 disabled:pointer-events-none"
                 >
-                  <Play size={10} className="fill-current" />
+                  <RotateCcw size={13} />
                 </button>
               )}
               <span className="text-steel-muted font-mono tabular-nums text-[11px] flex-shrink-0">
