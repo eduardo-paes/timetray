@@ -9,7 +9,9 @@ Zero-friction time tracker for software engineers. Lives in the system tray - on
 - **Daily overview** - bar chart breakdown of time per task for any selected day
 - **Session history** - full log with start/end times, browsable by calendar
 - **Automatic crash recovery** - open sessions are closed cleanly on next startup
-- **Fully offline** - SQLite, no accounts, no cloud, no telemetry
+- **Log to Jira** (optional) - review the day in an editable table and send it as worklogs
+- **Monthly report** (optional) - hours logged in Jira per day and ticket, with CSV export
+- **Offline by default** - SQLite, no telemetry; only the Jira features use the network
 
 ## Installation
 

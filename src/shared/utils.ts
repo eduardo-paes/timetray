@@ -53,3 +53,9 @@ export function formatDurationShort(totalSeconds: number): string {
   if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
   return `${m}:${s.toString().padStart(2, '0')}`
 }
+
+export function daysFrom(dateStr: string, n: number): string {
+  const d = new Date(`${dateStr}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return dateToString(d)
+}

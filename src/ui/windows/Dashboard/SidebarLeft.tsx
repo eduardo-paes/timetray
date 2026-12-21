@@ -1,4 +1,4 @@
-import { Plus, Settings } from 'lucide-react'
+import { ChartColumn, Plus, Send, Settings } from 'lucide-react'
 import { Calendar } from '../../components/Calendar/Calendar'
 import { TaskList } from '../../components/TaskList/TaskList'
 import { Task } from '../../../domain/task/Task'
@@ -18,6 +18,8 @@ interface Props {
   onToggleTask: (task: Task) => void
   onDeleteTask: (task: Task) => void
   onNewTask: () => void
+  onOpenTimesheet: () => void
+  onOpenReport: () => void
   onOpenSettings: () => void
 }
 
@@ -61,13 +63,20 @@ export function SidebarLeft(props: Props) {
       </div>
 
       <div className="flex-shrink-0 pt-2 border-t border-obs-500/40">
-        <button
-          onClick={props.onOpenSettings}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-[10px] text-steel-disabled hover:text-steel-secondary hover:bg-obs-800 transition-colors"
-        >
-          <Settings size={14} />
-          <span className="text-xs">Settings</span>
-        </button>
+        {[
+          { label: 'Log to Jira', Icon: Send, onClick: props.onOpenTimesheet },
+          { label: 'Monthly report', Icon: ChartColumn, onClick: props.onOpenReport },
+          { label: 'Settings', Icon: Settings, onClick: props.onOpenSettings },
+        ].map(({ label, Icon, onClick }) => (
+          <button
+            key={label}
+            onClick={onClick}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-[10px] text-steel-disabled hover:text-steel-secondary hover:bg-obs-800 transition-colors"
+          >
+            <Icon size={14} />
+            <span className="text-xs">{label}</span>
+          </button>
+        ))}
       </div>
     </div>
   )

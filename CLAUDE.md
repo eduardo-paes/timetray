@@ -45,12 +45,13 @@ Services are instantiated once in `app/bootstrap/init.ts`, injected via `<AppPro
 
 ## Database
 
-SQLite via `tauri-plugin-sql`. Schema versioned in `schema_version` table (3 migrations). WAL mode, 5s busy timeout.
+SQLite via `tauri-plugin-sql`. Schema versioned in `schema_version` table (4 migrations). WAL mode, 5s busy timeout.
 
 ```sql
 tasks    (id, name, color, enabled, task_order, hotkey, created_at, updated_at)
 sessions (id, task_id, started_at, ended_at, source, description, created_at)
 settings (key, value)
+worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 ```
 
 ## Code Style
@@ -61,6 +62,10 @@ settings (key, value)
 - **Icons**: all UI icons use `lucide-react`. Tray icons use canvas drawing functions in `TrayAdapter.ts`.
 - **Colors**: Tailwind custom palette — `obs-*` (Obsidian grays), `steel-*` (text hierarchy), `copper`/`copper-bright` (accent).
 
+## Jira
+
+`domain/timesheet/` turns sessions into worklogs, `TimesheetService` sends them, `JiraClient` talks to the REST API through the `jira_request` command. The API token stays in Rust (`jira.rs`, system credential store) and is never returned to the webview. Jira is the source of truth: always read a ticket's worklogs before writing, and match sent rows through the `worklogs` table. Design: `docs/superpowers/specs/2026-12-21-jira-worklogs-design.md`.
+
 ## Rust Side
 
-`src-tauri/src/main.rs` is intentionally minimal (~44 lines): single-instance plugin, SQL plugin init, tray icon builder, and the `CloseRequested` intercept. All business logic lives in TypeScript.
+`src-tauri/src/main.rs` is intentionally minimal: single-instance plugin, SQL plugin init, tray icon builder, and the `CloseRequested` intercept. `jira.rs` holds the Jira credentials and HTTP proxy. All business logic lives in TypeScript.

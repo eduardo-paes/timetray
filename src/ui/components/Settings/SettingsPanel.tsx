@@ -5,7 +5,9 @@ import { save } from '@tauri-apps/plugin-dialog'
 import { writeTextFile } from '@tauri-apps/plugin-fs'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
+import { escapeCsv } from '../../../shared/csv'
 import { daysAgo, todayString } from '../../../shared/utils'
+import { JiraSettings } from '../Jira/JiraSettings'
 
 interface Props {
   onClose: () => void
@@ -15,15 +17,6 @@ interface Props {
 type Modal = 'export' | 'import' | 'clear' | null
 
 // --- CSV helpers ---
-
-function escapeCsv(val: string | null | undefined): string {
-  if (val === null || val === undefined) return ''
-  const s = String(val)
-  if (s.includes('"') || s.includes(',') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`
-  }
-  return s
-}
 
 function parseCsvLine(line: string): string[] {
   const result: string[] = []
@@ -383,6 +376,8 @@ export function SettingsPanel({ onClose, onSessionsChanged }: Props) {
             </button>
           </div>
         </section>
+
+        <JiraSettings />
 
         {/* Data */}
         <section>

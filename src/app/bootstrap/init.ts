@@ -3,11 +3,17 @@ import { TaskRepository } from '../../infrastructure/persistence/TaskRepository'
 import { SessionRepository } from '../../infrastructure/persistence/SessionRepository'
 import { TaskService } from '../../application/services/TaskService'
 import { SessionService } from '../../application/services/SessionService'
+import { TimesheetService } from '../../application/services/TimesheetService'
+import { WorklogRepository } from '../../infrastructure/persistence/WorklogRepository'
+import { SettingsRepository } from '../../infrastructure/persistence/SettingsRepository'
+import { JiraClient, tauriTransport } from '../../infrastructure/jira/JiraClient'
 import { nowIso } from '../../shared/utils'
 
 export interface AppServices {
   taskService: TaskService
   sessionService: SessionService
+  timesheetService: TimesheetService
+  jiraClient: JiraClient
 }
 
 export async function initializeApp(): Promise<AppServices> {
@@ -21,6 +27,14 @@ export async function initializeApp(): Promise<AppServices> {
   const taskService = new TaskService(taskRepo)
   const sessionService = new SessionService(sessionRepo)
 
+  const jiraClient = new JiraClient(tauriTransport)
+  const timesheetService = new TimesheetService(
+    sessionRepo,
+    new WorklogRepository(db),
+    new SettingsRepository(db),
+    jiraClient,
+  )
+
   const recovered = await sessionService.recoverCrashedSessions(appStartTime)
   if (recovered > 0) {
     console.warn(`[TimeTray] Crash recovery: closed ${recovered} unclosed session(s)`)
@@ -28,5 +42,5 @@ export async function initializeApp(): Promise<AppServices> {
 
   await taskService.seedIfEmpty()
 
-  return { taskService, sessionService }
+  return { taskService, sessionService, timesheetService, jiraClient }
 }

@@ -1,6 +1,8 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod jira;
+
 use tauri::{tray::TrayIconBuilder, Manager, WindowEvent};
 
 fn main() {
@@ -19,6 +21,12 @@ fn main() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![]),
         ))
+        .invoke_handler(tauri::generate_handler![
+            jira::jira_account,
+            jira::jira_connect,
+            jira::jira_disconnect,
+            jira::jira_request
+        ])
         .setup(|app| {
             TrayIconBuilder::with_id("timetray-main")
                 .icon(app.default_window_icon().unwrap().clone())

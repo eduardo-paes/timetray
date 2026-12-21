@@ -63,6 +63,20 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
     version: 3,
     sql: `ALTER TABLE sessions ADD COLUMN description TEXT;`,
   },
+  {
+    version: 4,
+    sql: `
+      CREATE TABLE IF NOT EXISTS worklogs (
+        worklog_id        TEXT PRIMARY KEY,
+        date              TEXT NOT NULL,
+        source            TEXT NOT NULL,
+        issue_key         TEXT NOT NULL,
+        suggested_seconds INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_worklogs_date ON worklogs(date);
+    `,
+  },
 ]
 
 async function runMigrations(db: Database): Promise<void> {

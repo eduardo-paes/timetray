@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
 import { SettingsPanel } from '../../components/Settings/SettingsPanel'
+import { TimesheetPanel } from '../../components/Jira/TimesheetPanel'
+import { ReportPanel } from '../../components/Jira/ReportPanel'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
 import { SidebarLeft } from './SidebarLeft'
@@ -20,7 +22,7 @@ export function DashboardLayout() {
   const { taskService, sessionService } = useServices()
   const elapsed = useTimer()
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
-  const [showSettings, setShowSettings] = useState(false)
+  const [panel, setPanel] = useState<'timesheet' | 'report' | 'settings' | null>(null)
 
   const dayLoadSeq = useRef(0)
 
@@ -174,13 +176,32 @@ export function DashboardLayout() {
           onToggleTask={handleToggleTask}
           onDeleteTask={handleDeleteTask}
           onNewTask={() => setEditingTask('new')}
-          onOpenSettings={() => setShowSettings(true)}
+          onOpenTimesheet={() => setPanel('timesheet')}
+          onOpenReport={() => setPanel('report')}
+          onOpenSettings={() => setPanel('settings')}
         />
       </aside>
 
-      {showSettings ? (
-        <SettingsPanel onClose={() => setShowSettings(false)} onSessionsChanged={refreshSessions} />
-      ) : (
+      {panel === 'settings' && (
+        <SettingsPanel onClose={() => setPanel(null)} onSessionsChanged={refreshSessions} />
+      )}
+      {panel === 'timesheet' && (
+        <TimesheetPanel
+          key={store.selectedDate}
+          date={store.selectedDate}
+          onSelectDate={store.setSelectedDate}
+          onOpenSettings={() => setPanel('settings')}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === 'report' && (
+        <ReportPanel
+          initialMonth={store.viewedMonth}
+          onOpenSettings={() => setPanel('settings')}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === null && (
         <>
           {/* Main area */}
           <main className="flex-1 flex flex-col overflow-hidden">
