@@ -41,7 +41,8 @@ TimeTray never deletes a worklog.
 ## Monthly report
 
 Read from Jira, so it includes hours logged by any other means. Totals per day and per ticket, plus
-a CSV with one line per worklog.
+a CSV with one line per day and ticket (`Date,Person,Project,Hours,Notes`), the layout the time
+tracking system imports. Person and project are set in Settings.
 
 ## Security
 

@@ -8,6 +8,12 @@ export interface ReportEntry {
   comment: string | null
 }
 
+/** Written on every line of the exported timesheet. */
+export interface ReportIdentity {
+  person: string
+  project: string
+}
+
 export interface DayTotal<T extends ReportEntry> {
   date: string
   seconds: number
@@ -41,15 +47,23 @@ export function groupByTicket(entries: ReportEntry[]): TicketTotal[] {
   return [...tickets.values()].sort((a, b) => b.seconds - a.seconds)
 }
 
-export function toCsv(entries: ReportEntry[]): string {
-  const rows = entries.map((e) =>
-    [
-      e.date,
-      e.issueKey,
-      escapeCsv(e.summary),
-      String(Math.round((e.seconds / 3600) * 100) / 100),
-      escapeCsv(e.comment),
-    ].join(','),
+/** One line per day and ticket, in the layout the time tracking system imports. */
+export function toTimesheetCsv(
+  entries: ReportEntry[],
+  { person, project }: ReportIdentity,
+): string {
+  const rows = groupByDay(entries).flatMap(({ date, entries: dayEntries }) =>
+    groupByTicket(dayEntries)
+      .sort((a, b) => (a.issueKey < b.issueKey ? -1 : 1))
+      .map((t) => [
+        date,
+        person,
+        project,
+        String(Math.round((t.seconds / 3600) * 100) / 100),
+        `${t.issueKey} ${t.summary}`,
+      ]),
   )
-  return ['date,ticket,summary,hours,comment', ...rows].join('\n')
+  return [['Date', 'Person', 'Project', 'Hours', 'Notes'], ...rows]
+    .map((row) => `${row.map(escapeCsv).join(',')}\r\n`)
+    .join('')
 }

@@ -4,9 +4,12 @@ import { SettingsRepository } from '../../infrastructure/persistence/SettingsRep
 import { JiraClient, JiraWorklog, mapConcurrently } from '../../infrastructure/jira/JiraClient'
 import { Task } from '../../domain/task/Task'
 import { TimesheetRules, buildTimesheet, parseRules } from '../../domain/timesheet/Timesheet'
+import { ReportIdentity } from '../../domain/timesheet/Report'
 import { generateId } from '../../shared/utils'
 
 const RULES_KEY = 'jiraRules'
+const PERSON_KEY = 'reportPerson'
+const PROJECT_KEY = 'reportProject'
 
 export interface TimesheetRow {
   /** Where the row came from; stable across reloads, so a sent row is recognised again. */
@@ -55,6 +58,19 @@ export class TimesheetService {
 
   async saveRules(rules: TimesheetRules): Promise<void> {
     await this.settingsRepo.set(RULES_KEY, JSON.stringify(rules))
+  }
+
+  async getReportIdentity(): Promise<ReportIdentity> {
+    const [person, project] = await Promise.all([
+      this.settingsRepo.get(PERSON_KEY),
+      this.settingsRepo.get(PROJECT_KEY),
+    ])
+    return { person: person ?? '', project: project ?? '' }
+  }
+
+  async saveReportIdentity({ person, project }: ReportIdentity): Promise<void> {
+    await this.settingsRepo.set(PERSON_KEY, person.trim())
+    await this.settingsRepo.set(PROJECT_KEY, project.trim())
   }
 
   newRow(date: string): TimesheetRow {

@@ -3,7 +3,12 @@ import { save } from '@tauri-apps/plugin-dialog'
 import { writeTextFile } from '@tauri-apps/plugin-fs'
 import { useServices } from '../../../app/providers/AppProvider'
 import { ReportedWorklog } from '../../../infrastructure/jira/JiraClient'
-import { groupByDay, groupByTicket, toCsv } from '../../../domain/timesheet/Report'
+import {
+  ReportIdentity,
+  groupByDay,
+  groupByTicket,
+  toTimesheetCsv,
+} from '../../../domain/timesheet/Report'
 import { formatHours } from '../../../shared/duration'
 import { ConnectNotice, PanelHeader } from './PanelHeader'
 
@@ -14,9 +19,10 @@ interface Props {
 }
 
 export function ReportPanel({ initialMonth, onOpenSettings, onClose }: Props) {
-  const { jiraClient } = useServices()
+  const { jiraClient, timesheetService } = useServices()
   const [{ year, month }, setMonth] = useState(initialMonth)
   const [entries, setEntries] = useState<ReportedWorklog[] | null>(null)
+  const [identity, setIdentity] = useState<ReportIdentity | null>(null)
   const [isConnected, setIsConnected] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,6 +49,13 @@ export function ReportPanel({ initialMonth, onOpenSettings, onClose }: Props) {
     }
   }, [jiraClient, year, month, prefix])
 
+  useEffect(() => {
+    timesheetService
+      .getReportIdentity()
+      .then(setIdentity)
+      .catch((e) => setError(String(e)))
+  }, [timesheetService])
+
   function moveMonth(delta: number) {
     setEntries(null)
     setError(null)
@@ -51,19 +64,19 @@ export function ReportPanel({ initialMonth, onOpenSettings, onClose }: Props) {
   }
 
   async function handleExport() {
-    if (!entries) return
+    if (!entries || !identity) return
     try {
       const filePath = await save({
-        defaultPath: `jira_hours_${prefix}.csv`,
+        defaultPath: `timesheet_${prefix}.csv`,
         filters: [{ name: 'CSV', extensions: ['csv'] }],
       })
-      // Excel needs the BOM to read accents
-      if (filePath) await writeTextFile(filePath, `\ufeff${toCsv(entries)}`)
+      if (filePath) await writeTextFile(filePath, toTimesheetCsv(entries, identity))
     } catch (e) {
       setError(String(e))
     }
   }
 
+  const isIdentified = Boolean(identity?.person && identity.project)
   const total = (entries ?? []).reduce((sum, e) => sum + e.seconds, 0)
   const days = groupByDay(entries ?? [])
   const heading = 'text-[10px] text-steel-disabled uppercase tracking-widest mb-3 font-medium'
@@ -147,9 +160,17 @@ export function ReportPanel({ initialMonth, onOpenSettings, onClose }: Props) {
           Total <b className="font-mono text-steel-primary">{formatHours(total)}</b> in{' '}
           {days.length} {days.length === 1 ? 'day' : 'days'}
         </span>
+        {identity && !isIdentified && (
+          <button
+            onClick={onOpenSettings}
+            className="ml-auto mr-4 text-xs text-copper-bright hover:underline"
+          >
+            Set who you are and your project to export
+          </button>
+        )}
         <button
           onClick={handleExport}
-          disabled={!entries || entries.length === 0}
+          disabled={!isIdentified || !entries || entries.length === 0}
           className="px-4 py-2 text-sm bg-copper hover:bg-copper-bright text-obs-950 font-medium rounded-[10px] transition-colors disabled:opacity-40"
         >
           Export CSV

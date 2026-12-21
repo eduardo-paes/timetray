@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useServices } from '../../../app/providers/AppProvider'
 import { useAppStore } from '../../../app/store/appStore'
 import { JiraAccount } from '../../../infrastructure/jira/JiraClient'
+import { ReportIdentity } from '../../../domain/timesheet/Report'
 import {
   TaskRule,
   TimesheetRules,
@@ -224,6 +225,65 @@ function Rules() {
   )
 }
 
+function Identity() {
+  const { timesheetService } = useServices()
+  const [identity, setIdentity] = useState<ReportIdentity | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    timesheetService
+      .getReportIdentity()
+      .then(setIdentity)
+      .catch((e) => setMessage(String(e)))
+  }, [timesheetService])
+
+  if (!identity) return message && <p className="text-[10px] text-red-400">{message}</p>
+
+  const fields = [
+    { field: 'person', label: 'Who I am', placeholder: 'Jane Doe [123]' },
+    { field: 'project', label: 'Project I work on', placeholder: 'Acme [45]' },
+  ] as const
+
+  return (
+    <form
+      className={`${cardCls} text-xs text-steel-secondary`}
+      onSubmit={async (e) => {
+        e.preventDefault()
+        try {
+          await timesheetService.saveReportIdentity(identity)
+          setMessage('Saved')
+        } catch (error) {
+          setMessage(String(error))
+        }
+      }}
+    >
+      {fields.map(({ field, label, placeholder }) => (
+        <label key={field} className="flex items-center justify-between">
+          {label}
+          <input
+            value={identity[field]}
+            placeholder={placeholder}
+            onChange={(e) => {
+              setIdentity({ ...identity, [field]: e.target.value })
+              setMessage(null)
+            }}
+            className={`${inputCls} w-64`}
+          />
+        </label>
+      ))}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[10px] text-steel-muted">
+          Written on every line of the exported monthly report.
+        </p>
+        <span className="ml-auto text-steel-muted">{message}</span>
+        <button type="submit" className={buttonCls}>
+          Save
+        </button>
+      </div>
+    </form>
+  )
+}
+
 export function JiraSettings() {
   return (
     <section>
@@ -232,6 +292,7 @@ export function JiraSettings() {
       </p>
       <div className="space-y-2">
         <Account />
+        <Identity />
         <Rules />
       </div>
     </section>
