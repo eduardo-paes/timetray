@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
 import { SettingsPanel } from '../../components/Settings/SettingsPanel'
 import { TimesheetPanel } from '../../components/Jira/TimesheetPanel'
+import { DashboardPanel } from '../../components/Dashboard/DashboardPanel'
 import { ReportPanel } from '../../components/Jira/ReportPanel'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
-import { SidebarLeft } from './SidebarLeft'
+import { SidebarLeft, View } from './SidebarLeft'
 import { SidebarRight } from './SidebarRight'
 import { TaskForm } from '../../components/TaskForm/TaskForm'
 import { useTimer } from '../../hooks/useTimer'
@@ -22,7 +23,7 @@ export function DashboardLayout() {
   const { taskService, sessionService } = useServices()
   const elapsed = useTimer()
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
-  const [panel, setPanel] = useState<'timesheet' | 'report' | 'settings' | null>(null)
+  const [view, setView] = useState<View>('home')
 
   const dayLoadSeq = useRef(0)
 
@@ -146,6 +147,23 @@ export function DashboardLayout() {
     store.setActiveSession(session)
   }
 
+  function handleNavigate(next: View) {
+    if (next === 'home') {
+      const today = todayString()
+      const [year, month] = today.split('-').map(Number)
+      store.setSelectedDate(today)
+      store.setViewedMonth(year, month)
+    }
+    setView(next)
+  }
+
+  function openDay(date: string) {
+    const [year, month] = date.split('-').map(Number)
+    store.setSelectedDate(date)
+    store.setViewedMonth(year, month)
+    setView('home')
+  }
+
   function handlePrevMonth() {
     const { year, month } = store.viewedMonth
     if (month === 1) store.setViewedMonth(year - 1, 12)
@@ -168,7 +186,7 @@ export function DashboardLayout() {
           selectedDate={store.selectedDate}
           viewedMonth={store.viewedMonth}
           calendarDays={store.calendarDays}
-          onSelectDate={store.setSelectedDate}
+          onSelectDate={view === 'dashboard' ? openDay : store.setSelectedDate}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
           onSwitchTask={handleSwitchTask}
@@ -176,32 +194,34 @@ export function DashboardLayout() {
           onToggleTask={handleToggleTask}
           onDeleteTask={handleDeleteTask}
           onNewTask={() => setEditingTask('new')}
-          onOpenTimesheet={() => setPanel('timesheet')}
-          onOpenReport={() => setPanel('report')}
-          onOpenSettings={() => setPanel('settings')}
+          view={view}
+          onNavigate={handleNavigate}
         />
       </aside>
 
-      {panel === 'settings' && (
-        <SettingsPanel onClose={() => setPanel(null)} onSessionsChanged={refreshSessions} />
+      {view === 'dashboard' && (
+        <DashboardPanel onOpenDay={openDay} onClose={() => setView('home')} />
       )}
-      {panel === 'timesheet' && (
+      {view === 'settings' && (
+        <SettingsPanel onClose={() => setView('home')} onSessionsChanged={refreshSessions} />
+      )}
+      {view === 'timesheet' && (
         <TimesheetPanel
           key={store.selectedDate}
           date={store.selectedDate}
           onSelectDate={store.setSelectedDate}
-          onOpenSettings={() => setPanel('settings')}
-          onClose={() => setPanel(null)}
+          onOpenSettings={() => setView('settings')}
+          onClose={() => setView('home')}
         />
       )}
-      {panel === 'report' && (
+      {view === 'report' && (
         <ReportPanel
           initialMonth={store.viewedMonth}
-          onOpenSettings={() => setPanel('settings')}
-          onClose={() => setPanel(null)}
+          onOpenSettings={() => setView('settings')}
+          onClose={() => setView('home')}
         />
       )}
-      {panel === null && (
+      {view === 'home' && (
         <>
           {/* Main area */}
           <main className="flex-1 flex flex-col overflow-hidden">

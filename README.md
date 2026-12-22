@@ -7,6 +7,7 @@ Zero-friction time tracker for software engineers. Lives in the system tray - on
 - **System tray** - always accessible, never in the way
 - **1-click task switching** - atomic session handoff with no gaps or overlaps
 - **Daily overview** - bar chart breakdown of time per task for any selected day
+- **Dashboard** - time per day, task and ticket, working hours and forgotten timers over 7, 30 or 90 days
 - **Session history** - full log with start/end times, browsable by calendar
 - **Automatic crash recovery** - open sessions are closed cleanly on next startup
 - **Log to Jira** (optional) - review the day in an editable table and send it as worklogs

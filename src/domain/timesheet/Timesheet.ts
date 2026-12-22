@@ -81,7 +81,7 @@ export function roundToQuarter(seconds: number): number {
   return Math.max(QUARTER, Math.round(seconds / QUARTER) * QUARTER)
 }
 
-function ticketKeys(description: string | null, projects: string[]): string[] {
+export function ticketKeys(description: string | null, projects: string[]): string[] {
   if (!description || projects.length === 0) return []
   const pattern = new RegExp(`\\b(?:${projects.join('|')})-\\d+\\b`, 'gi')
   return [...new Set((description.match(pattern) ?? []).map((k) => k.toUpperCase()))]

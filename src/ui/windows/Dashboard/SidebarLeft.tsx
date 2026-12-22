@@ -1,10 +1,21 @@
-import { ChartColumn, Plus, Send, Settings } from 'lucide-react'
+import { ChartColumn, House, LayoutDashboard, Plus, Send, Settings } from 'lucide-react'
 import { Calendar } from '../../components/Calendar/Calendar'
 import { TaskList } from '../../components/TaskList/TaskList'
 import { Task } from '../../../domain/task/Task'
 import { CalendarDay } from '../../../domain/calendar/CalendarDay'
 
+export type View = 'home' | 'dashboard' | 'timesheet' | 'report' | 'settings'
+
+const NAV_ITEMS: Array<{ view: View; label: string; Icon: typeof House }> = [
+  { view: 'home', label: 'Home', Icon: House },
+  { view: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
+  { view: 'timesheet', label: 'Log to Jira', Icon: Send },
+  { view: 'report', label: 'Monthly report', Icon: ChartColumn },
+  { view: 'settings', label: 'Settings', Icon: Settings },
+]
+
 interface Props {
+  view: View
   tasks: Task[]
   activeTaskId: string | null
   selectedDate: string
@@ -18,9 +29,7 @@ interface Props {
   onToggleTask: (task: Task) => void
   onDeleteTask: (task: Task) => void
   onNewTask: () => void
-  onOpenTimesheet: () => void
-  onOpenReport: () => void
-  onOpenSettings: () => void
+  onNavigate: (view: View) => void
 }
 
 export function SidebarLeft(props: Props) {
@@ -63,15 +72,16 @@ export function SidebarLeft(props: Props) {
       </div>
 
       <div className="flex-shrink-0 pt-2 border-t border-obs-500/40">
-        {[
-          { label: 'Log to Jira', Icon: Send, onClick: props.onOpenTimesheet },
-          { label: 'Monthly report', Icon: ChartColumn, onClick: props.onOpenReport },
-          { label: 'Settings', Icon: Settings, onClick: props.onOpenSettings },
-        ].map(({ label, Icon, onClick }) => (
+        {NAV_ITEMS.map(({ view, label, Icon }) => (
           <button
-            key={label}
-            onClick={onClick}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-[10px] text-steel-disabled hover:text-steel-secondary hover:bg-obs-800 transition-colors"
+            key={view}
+            onClick={() => props.onNavigate(view)}
+            aria-current={view === props.view ? 'page' : undefined}
+            className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-[10px] transition-colors ${
+              view === props.view
+                ? 'text-copper-bright bg-copper/10'
+                : 'text-steel-disabled hover:text-steel-secondary hover:bg-obs-800'
+            }`}
           >
             <Icon size={14} />
             <span className="text-xs">{label}</span>
