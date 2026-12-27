@@ -8,7 +8,7 @@ Minimal system tray time tracker. One-click task switching, SQLite-backed sessio
 npm run dev           # Vite dev server (frontend only, no tray)
 npm run tauri dev     # Full dev: Vite + Rust hot-reload (requires Rust toolchain)
 npm run build         # TypeScript compile + Vite bundle
-npm run tauri build   # Production build → NSIS/MSI installers
+npm run tauri build   # Production build → NSIS/MSI (Windows) or RPM (Fedora, `-- --bundles rpm`)
 npm run lint          # ESLint
 npm run lint:fix      # ESLint with auto-fix
 npm run format        # Prettier
@@ -69,3 +69,7 @@ worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 ## Rust Side
 
 `src-tauri/src/main.rs` is intentionally minimal: single-instance plugin, SQL plugin init, tray icon builder, and the `CloseRequested` intercept. `jira.rs` holds the Jira credentials and HTTP proxy. All business logic lives in TypeScript.
+
+## Platforms
+
+Windows (NSIS/MSI) and Fedora (RPM) are both release targets, built in `.github/workflows/release.yml`. On Linux, `keyring` uses the Secret Service, the tray uses libayatana-appindicator (no tooltips, and any click opens the menu), and `main.rs` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` to avoid a blank window under Wayland. Keep platform code behind `cfg(target_os = ...)`.

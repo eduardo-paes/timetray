@@ -24,16 +24,19 @@ Download from the [releases page](https://github.com/eduardo-paes/timetray/relea
 |-----------------------|-----------------------------------|
 | Windows (recommended) | `TimeTray_*_x64-setup.exe` (NSIS) |
 | Windows (MSI)         | `TimeTray_*_x64_en-US.msi`        |
+| Fedora (RPM)          | `TimeTray-*-1.x86_64.rpm`         |
 
-Installs per-user — no administrator rights required.
+On Windows it installs per-user, so you don't need administrator rights.
 
-**Data location:** `%APPDATA%\com.timetray.app\timetray.db`
+On Fedora, install with `sudo dnf install ./TimeTray-*.x86_64.rpm`. GNOME doesn't show tray icons out of the box. The RPM recommends `gnome-shell-extension-appindicator`, so enable that extension and log in again. KDE Plasma shows the icon without it. The Jira API token is kept in the Secret Service keyring (GNOME Keyring or KWallet).
+
+**Data location:** `%APPDATA%\com.timetray.app\timetray.db` (Windows), `~/.local/share/com.timetray.app/timetray.db` (Linux)
 
 ## Stack
 
 | Layer | Tech |
 | ----- | ---- |
-| Desktop shell | Tauri v2 (Rust + WebView2) |
+| Desktop shell | Tauri v2 (Rust + WebView2 / WebKitGTK) |
 | UI | React 19 + TypeScript |
 | State | Zustand |
 | Database | SQLite via `tauri-plugin-sql` |
@@ -48,6 +51,12 @@ Installs per-user — no administrator rights required.
 - [Node.js](https://nodejs.org/) 18+
 - [Rust](https://rustup.rs/) (stable toolchain)
 - Windows: Visual Studio Build Tools 2022 + Windows 10 SDK 10.0.19041
+- Fedora:
+
+  ```bash
+  sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel libxdo-devel dbus-devel
+  sudo dnf group install "c-development"
+  ```
 
 ### Install
 
@@ -71,7 +80,7 @@ The tray icon appears in the system tray. Click it to open the dashboard. Closin
 npm run tauri build
 ```
 
-Produces installers under `src-tauri/target/release/bundle/nsis/` and `bundle/msi/`.
+On Windows it writes installers to `src-tauri/target/release/bundle/nsis/` and `bundle/msi/`. On Linux, `npm run tauri build -- --bundles rpm` writes the Fedora package to `bundle/rpm/`.
 
 ## Scripts
 

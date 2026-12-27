@@ -6,6 +6,13 @@ mod jira;
 use tauri::{tray::TrayIconBuilder, Manager, WindowEvent};
 
 fn main() {
+    // WebKitGTK's DMA-BUF renderer draws a blank window on many Wayland/NVIDIA setups
+    // (Fedora's default session). Respect an explicit value from the user.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {

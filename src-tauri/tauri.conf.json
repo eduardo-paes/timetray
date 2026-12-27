@@ -57,6 +57,14 @@
         "installerHooks": "installer/hooks.nsh"
       }
     },
+    "linux": {
+      "rpm": {
+        "recommends": [
+          "gnome-shell-extension-appindicator"
+        ],
+        "release": "1"
+      }
+    },
     "homepage": "https://github.com/eduardo-paes/timetray"
   },
   "plugins": {
