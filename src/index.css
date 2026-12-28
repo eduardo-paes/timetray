@@ -1,9 +1,46 @@
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/500.css';
-@import '@fontsource/jetbrains-mono/700.css';
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import '@fontsource/jetbrains-mono/400.css' layer(base);
+@import '@fontsource/jetbrains-mono/500.css' layer(base);
+@import '@fontsource/jetbrains-mono/700.css' layer(base);
+@import 'tailwindcss';
+
+@theme {
+  --color-obs-400: #201c19;
+  --color-obs-500: #2a241f;
+  --color-obs-600: #2e2722;
+  --color-obs-700: #26211d;
+  --color-obs-800: #1d1a17;
+  --color-obs-900: #12100e;
+  --color-obs-950: #0a0908;
+
+  --color-copper: #c87a2b;
+  --color-copper-bright: #e89a47;
+  --color-copper-muted: #9e5d1f;
+
+  --color-steel-primary: #f5f0ea;
+  --color-steel-secondary: #b8ada2;
+  --color-steel-muted: #7f756c;
+  --color-steel-disabled: #5b534d;
+
+  --font-mono: JetBrains Mono, monospace;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
 
 /* The UI is dark only: native controls, date pickers and popups must match. */
 :root {
@@ -28,9 +65,13 @@ select:not([multiple]) {
 body {
   margin: 0;
   padding: 0;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
-  background: #0A0908;
-  color: #F5F0EA;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background: #0a0908;
+  color: #f5f0ea;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -39,12 +80,12 @@ body {
   width: 4px;
 }
 ::-webkit-scrollbar-track {
-  background: #12100E;
+  background: #12100e;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2A241F;
+  background: #2a241f;
   border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #C87A2B;
+  background: #c87a2b;
 }

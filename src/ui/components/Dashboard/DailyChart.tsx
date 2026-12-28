@@ -49,7 +49,7 @@ export function DailyChart({ days, onOpenDay }: Props) {
               onFocus={() => setHovered(i)}
               onBlur={() => setHovered(null)}
               aria-label={`${formatDay(date)}: ${formatHours(seconds)}`}
-              className="relative flex-1 h-full px-px flex items-end justify-center outline-none"
+              className="relative flex-1 h-full px-px flex items-end justify-center outline-hidden"
             >
               <span
                 className={`w-full max-w-6 rounded-t transition-colors ${
@@ -70,7 +70,7 @@ export function DailyChart({ days, onOpenDay }: Props) {
         </div>
         {hovered !== null && days[hovered] && (
           <div
-            className="absolute bottom-full mb-1 -translate-x-1/2 px-2 py-1 rounded bg-obs-600 text-xs text-steel-primary whitespace-nowrap pointer-events-none"
+            className="absolute bottom-full mb-1 -translate-x-1/2 px-2 py-1 rounded-sm bg-obs-600 text-xs text-steel-primary whitespace-nowrap pointer-events-none"
             style={{ left: `clamp(4rem, ${((hovered + 0.5) / days.length) * 100}%, 100% - 4rem)` }}
           >
             <b>{formatHours(days[hovered].seconds)}</b>{' '}

@@ -155,7 +155,7 @@ export function ReportPanel({ initialMonth, onOpenSettings, onClose }: Props) {
         )}
       </div>
 
-      <div className="flex items-center justify-between px-8 py-4 border-t border-obs-500/60 flex-shrink-0">
+      <div className="flex items-center justify-between px-8 py-4 border-t border-obs-500/60 shrink-0">
         <span className="text-sm text-steel-muted">
           Total <b className="font-mono text-steel-primary">{formatHours(total)}</b> in{' '}
           {days.length} {days.length === 1 ? 'day' : 'days'}

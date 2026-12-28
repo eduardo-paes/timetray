@@ -53,7 +53,9 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
       onSubmit={handleSubmit}
       className="space-y-4 p-5 bg-obs-800 rounded-[12px] border border-obs-500"
     >
-      <h3 className="text-sm font-semibold text-steel-primary">{initial ? 'Edit Task' : 'New Task'}</h3>
+      <h3 className="text-sm font-semibold text-steel-primary">
+        {initial ? 'Edit Task' : 'New Task'}
+      </h3>
 
       <div>
         <label className="block text-xs text-steel-muted mb-1">Task Name</label>
@@ -62,7 +64,7 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={40}
-          className="w-full bg-obs-900 text-steel-primary rounded-[8px] px-3 py-2 text-sm border border-obs-500 focus:border-copper focus:outline-none placeholder-steel-disabled"
+          className="w-full bg-obs-900 text-steel-primary rounded-[8px] px-3 py-2 text-sm border border-obs-500 focus:border-copper focus:outline-hidden placeholder-steel-disabled"
           placeholder="e.g. Code Review"
           autoFocus
         />

@@ -91,7 +91,7 @@ export function SessionResizeModal({
       className="fixed inset-0 bg-obs-950/80 flex items-center justify-center z-50 p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="bg-obs-800 border border-obs-500 rounded-[12px] w-[28rem] p-5 space-y-4">
+      <div className="bg-obs-800 border border-obs-500 rounded-[12px] w-md p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-steel-primary">Resize Session</h3>
           <button
@@ -227,7 +227,7 @@ function Handle({
       }}
       onPointerUp={() => setDragging(false)}
       onPointerCancel={() => setDragging(false)}
-      className="group absolute -top-1 -bottom-1 w-3 -ml-1.5 flex justify-center cursor-ew-resize touch-none focus:outline-none"
+      className="group absolute -top-1 -bottom-1 w-3 -ml-1.5 flex justify-center cursor-ew-resize touch-none focus:outline-hidden"
       style={{ left: `${position}%` }}
     >
       <div
@@ -273,7 +273,7 @@ function SessionRow({
       }`}
     >
       <span
-        className="w-2 h-2 rounded-full flex-shrink-0"
+        className="w-2 h-2 rounded-full shrink-0"
         style={{ backgroundColor: task?.color ?? '#7B8794' }}
       />
       <span
@@ -290,7 +290,7 @@ function SessionRow({
       >
         {timeOf(start)} – {isOpen ? 'now' : timeOf(end)}
       </span>
-      <span className="w-14 text-right text-steel-muted font-mono tabular-nums text-[11px] flex-shrink-0">
+      <span className="w-14 text-right text-steel-muted font-mono tabular-nums text-[11px] shrink-0">
         {formatDuration(Math.floor((end - start) / 1000))}
       </span>
     </div>

@@ -64,7 +64,7 @@ worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 
 ## Balance
 
-`domain/balance/` turns paid sessions into earnings. `BalanceService` keeps the hourly rate, currencies, conversion rate and paid tasks as JSON under `balanceSettings` in the `settings` table. With `isAutoRate`, `ExchangeRateClient` fetches the daily rate from open.er-api.com, whose license requires the `RateSource` link wherever the rate is shown; offline, the last saved rate stays. Rates are not versioned: changing one recalculates past periods too.
+`domain/balance/` turns the worklogs read from Jira (`JiraClient.getReport`) into earnings; local sessions are never used, so hours not sent yet do not count. `BalanceService` keeps the hourly rate, currencies and conversion rate as JSON under `balanceSettings` in the `settings` table. With `isAutoRate`, `ExchangeRateClient` fetches the daily rate from open.er-api.com, whose license requires the `RateSource` link wherever the rate is shown; offline, the last saved rate stays. Rates are not versioned: changing one recalculates past periods too.
 
 ## Updates
 
@@ -79,5 +79,7 @@ worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 `src-tauri/src/main.rs` is intentionally minimal: single-instance plugin, SQL plugin init, tray icon builder, and the `CloseRequested` intercept. `jira.rs` holds the Jira credentials and HTTP proxy, and `rpm_update.rs` installs updates on Linux. All business logic lives in TypeScript.
 
 ## Platforms
+
+`tauri` in `Cargo.lock` and `@tauri-apps/api` must share the same major/minor version (plugins too), or the release build stops. After updating npm packages, run `cargo update` as well.
 
 Windows (NSIS/MSI) and Fedora (RPM) are both release targets, built in `.github/workflows/release.yml`. On Linux, `keyring` uses the Secret Service, the tray uses libayatana-appindicator (no tooltips, and any click opens the menu), and `main.rs` sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` to avoid a blank window under Wayland. Keep platform code behind `cfg(target_os = ...)`.

@@ -28,13 +28,17 @@ function parseCsvLine(line: string): string[] {
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]
     if (inQuotes) {
-      if (ch === '"' && line[i + 1] === '"') { current += '"'; i++ }
-      else if (ch === '"') inQuotes = false
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"'
+        i++
+      } else if (ch === '"') inQuotes = false
       else current += ch
     } else {
       if (ch === '"') inQuotes = true
-      else if (ch === ',') { result.push(current); current = '' }
-      else current += ch
+      else if (ch === ',') {
+        result.push(current)
+        current = ''
+      } else current += ch
     }
   }
   result.push(current)
@@ -51,7 +55,11 @@ function Overlay({ children }: { children: React.ReactNode }) {
   )
 }
 
-function ModalCard({ title, onClose, children }: {
+function ModalCard({
+  title,
+  onClose,
+  children,
+}: {
   title: string
   onClose: () => void
   children: React.ReactNode
@@ -60,7 +68,10 @@ function ModalCard({ title, onClose, children }: {
     <div className="bg-obs-800 border border-obs-500 rounded-[12px] w-96 p-5 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-steel-primary">{title}</h3>
-        <button onClick={onClose} className="text-steel-disabled hover:text-steel-secondary transition-colors">
+        <button
+          onClick={onClose}
+          className="text-steel-disabled hover:text-steel-secondary transition-colors"
+        >
           <X size={14} />
         </button>
       </div>
@@ -116,7 +127,8 @@ function ExportModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const inputCls = 'w-full bg-obs-700 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1.5 focus:outline-none focus:border-copper/60'
+  const inputCls =
+    'w-full bg-obs-700 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1.5 focus:outline-hidden focus:border-copper/60'
   const labelCls = 'text-[9px] text-steel-disabled uppercase tracking-widest block mb-1'
 
   return (
@@ -125,16 +137,29 @@ function ExportModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3">
           <div>
             <label className={labelCls}>From</label>
-            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className={inputCls}
+            />
           </div>
           <div>
             <label className={labelCls}>To</label>
-            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className={inputCls}
+            />
           </div>
           {error && <p className="text-[10px] text-red-400">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 pt-1">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs text-steel-muted hover:text-steel-primary transition-colors">
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 text-xs text-steel-muted hover:text-steel-primary transition-colors"
+          >
             Cancel
           </button>
           <button
@@ -165,7 +190,10 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
     reader.onload = (e) => {
       const text = e.target?.result as string
       const lines = text.split('\n').filter((l) => l.trim())
-      if (lines.length < 2) { setPreview({ rows: [], skipped: 0 }); return }
+      if (lines.length < 2) {
+        setPreview({ rows: [], skipped: 0 })
+        return
+      }
       const dataLines = lines.slice(1)
       const parsed = dataLines.map(parseCsvLine)
       const valid = parsed.filter((r) => r.length >= 4 && r[2] && r[3])
@@ -181,7 +209,13 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
     try {
       const tasksByName = new Map(store.tasks.map((t) => [t.name.toLowerCase(), t.id]))
 
-      const rows: Array<{ taskId: string; startedAt: string; endedAt: string; source: string; description: string | null }> = []
+      const rows: Array<{
+        taskId: string
+        startedAt: string
+        endedAt: string
+        source: string
+        description: string | null
+      }> = []
 
       for (const row of preview.rows) {
         const [, taskName, startedAt, endedAt, source, description] = row
@@ -223,7 +257,10 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
             type="file"
             accept=".csv"
             className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f) }}
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleFile(f)
+            }}
           />
           <button
             onClick={() => fileRef.current?.click()}
@@ -235,14 +272,21 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
           {preview && (
             <div className="text-[10px] text-steel-muted space-y-0.5">
               <div>{preview.rows.length} sessions will be imported</div>
-              {preview.skipped > 0 && <div className="text-[#C75A52]">{preview.skipped} rows skipped (invalid)</div>}
-              <div className="text-steel-disabled">New tasks will be created for unrecognized task names.</div>
+              {preview.skipped > 0 && (
+                <div className="text-[#C75A52]">{preview.skipped} rows skipped (invalid)</div>
+              )}
+              <div className="text-steel-disabled">
+                New tasks will be created for unrecognized task names.
+              </div>
             </div>
           )}
           {error && <p className="text-[10px] text-red-400">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 pt-1">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs text-steel-muted hover:text-steel-primary transition-colors">
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 text-xs text-steel-muted hover:text-steel-primary transition-colors"
+          >
             Cancel
           </button>
           <button
@@ -293,7 +337,10 @@ function ClearModal({ onClose, onCleared }: { onClose: () => void; onCleared: ()
         </p>
         {error && <p className="text-[10px] text-red-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs text-steel-muted hover:text-steel-primary transition-colors">
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 text-xs text-steel-muted hover:text-steel-primary transition-colors"
+          >
             Cancel
           </button>
           <button
@@ -344,7 +391,7 @@ export function SettingsPanel({ onClose, onSessionsChanged, onShowUpdate }: Prop
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 flex-shrink-0">
+      <div className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 shrink-0">
         <h2 className="text-lg font-semibold text-steel-primary">Settings</h2>
         <button
           onClick={onClose}
@@ -362,12 +409,14 @@ export function SettingsPanel({ onClose, onSessionsChanged, onShowUpdate }: Prop
           <div className="flex items-center justify-between px-4 py-3 rounded-[10px] bg-obs-800 border border-obs-500">
             <div>
               <div className="text-sm text-steel-secondary">Start with system</div>
-              <div className="text-[10px] text-steel-disabled mt-0.5">Launch TimeTray automatically on login</div>
+              <div className="text-[10px] text-steel-disabled mt-0.5">
+                Launch TimeTray automatically on login
+              </div>
             </div>
             <button
               onClick={toggleAutostart}
               disabled={autostartLoading}
-              className={`relative w-10 h-5 rounded-full transition-colors flex-shrink-0 disabled:opacity-40 ${
+              className={`relative w-10 h-5 rounded-full transition-colors shrink-0 disabled:opacity-40 ${
                 autostart ? 'bg-copper' : 'bg-obs-600'
               }`}
             >
@@ -391,18 +440,22 @@ export function SettingsPanel({ onClose, onSessionsChanged, onShowUpdate }: Prop
           <p className={sectionLabel}>Data</p>
           <div className="space-y-2">
             <button onClick={() => setModal('export')} className={actionBtn}>
-              <Download size={15} className="text-steel-disabled flex-shrink-0" />
+              <Download size={15} className="text-steel-disabled shrink-0" />
               <div className="text-left">
                 <div>Export Sessions</div>
-                <div className="text-[10px] text-steel-disabled font-normal">Download as CSV with a date range</div>
+                <div className="text-[10px] text-steel-disabled font-normal">
+                  Download as CSV with a date range
+                </div>
               </div>
             </button>
 
             <button onClick={() => setModal('import')} className={actionBtn}>
-              <Upload size={15} className="text-steel-disabled flex-shrink-0" />
+              <Upload size={15} className="text-steel-disabled shrink-0" />
               <div className="text-left">
                 <div>Import Sessions</div>
-                <div className="text-[10px] text-steel-disabled font-normal">Load sessions from a CSV file</div>
+                <div className="text-[10px] text-steel-disabled font-normal">
+                  Load sessions from a CSV file
+                </div>
               </div>
             </button>
 
@@ -410,10 +463,12 @@ export function SettingsPanel({ onClose, onSessionsChanged, onShowUpdate }: Prop
               onClick={() => setModal('clear')}
               className={`${actionBtn} hover:text-red-400 hover:border-red-500/40`}
             >
-              <Trash2 size={15} className="text-steel-disabled flex-shrink-0" />
+              <Trash2 size={15} className="text-steel-disabled shrink-0" />
               <div className="text-left">
                 <div>Clear All Sessions</div>
-                <div className="text-[10px] text-steel-disabled font-normal">Permanently delete all session history</div>
+                <div className="text-[10px] text-steel-disabled font-normal">
+                  Permanently delete all session history
+                </div>
               </div>
             </button>
           </div>
@@ -422,8 +477,12 @@ export function SettingsPanel({ onClose, onSessionsChanged, onShowUpdate }: Prop
 
       {/* Modals */}
       {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
-      {modal === 'import' && <ImportModal onClose={() => setModal(null)} onImported={onSessionsChanged} />}
-      {modal === 'clear' && <ClearModal onClose={() => setModal(null)} onCleared={onSessionsChanged} />}
+      {modal === 'import' && (
+        <ImportModal onClose={() => setModal(null)} onImported={onSessionsChanged} />
+      )}
+      {modal === 'clear' && (
+        <ClearModal onClose={() => setModal(null)} onCleared={onSessionsChanged} />
+      )}
     </div>
   )
 }

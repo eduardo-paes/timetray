@@ -62,7 +62,7 @@ function TaskListItem({
       onClick={() => task.enabled && !isActive && onSwitch()}
     >
       <span
-        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+        className="w-2.5 h-2.5 rounded-full shrink-0"
         style={{ backgroundColor: task.color ?? '#7B8794' }}
       />
       <span className="flex-1 text-sm font-medium truncate">{task.name}</span>
@@ -71,7 +71,7 @@ function TaskListItem({
 
       <div className="relative opacity-0 group-hover:opacity-100 transition-opacity">
         <button
-          className="text-steel-disabled hover:text-steel-secondary px-1 py-0.5 rounded flex items-center justify-center"
+          className="text-steel-disabled hover:text-steel-secondary px-1 py-0.5 rounded-sm flex items-center justify-center"
           onClick={(e) => {
             e.stopPropagation()
             setShowMenu((v) => !v)

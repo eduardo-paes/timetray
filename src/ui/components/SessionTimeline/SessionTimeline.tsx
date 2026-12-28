@@ -120,14 +120,14 @@ export function SessionTimeline({
               }}
               className={`group w-full flex items-center gap-2 px-2.5 py-2 text-xs transition-colors text-left rounded-[8px] cursor-pointer ${
                 isActive
-                  ? 'bg-copper/[0.08] border border-copper/30'
+                  ? 'bg-copper/8 border border-copper/30'
                   : isSelected
                     ? 'bg-obs-700 border border-obs-500'
                     : 'bg-obs-800/50 hover:bg-obs-800 border border-transparent'
               }`}
             >
               <span
-                className="w-2 h-2 rounded-full flex-shrink-0"
+                className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: task?.color ?? '#7B8794' }}
               />
               <div className="flex-1 min-w-0">
@@ -154,18 +154,18 @@ export function SessionTimeline({
                     e.stopPropagation()
                     handleResume(session.id)
                   }}
-                  className="p-1 -my-1 rounded-[6px] text-steel-disabled hover:text-copper-bright hover:bg-copper/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex-shrink-0 disabled:pointer-events-none"
+                  className="p-1 -my-1 rounded-[6px] text-steel-disabled hover:text-copper-bright hover:bg-copper/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity shrink-0 disabled:pointer-events-none"
                 >
                   <RotateCcw size={13} />
                 </button>
               )}
-              <span className="text-steel-muted font-mono tabular-nums text-[11px] flex-shrink-0">
+              <span className="text-steel-muted font-mono tabular-nums text-[11px] shrink-0">
                 {formatDuration(secs)}
               </span>
               {isActive && (
                 <Circle
                   size={8}
-                  className="text-copper animate-pulse fill-current stroke-0 flex-shrink-0"
+                  className="text-copper animate-pulse fill-current stroke-0 shrink-0"
                 />
               )}
             </div>
@@ -189,7 +189,7 @@ export function SessionTimeline({
                     <select
                       value={draftTaskId}
                       onChange={(e) => setDraftTaskId(e.target.value)}
-                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60"
+                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-hidden focus:border-copper/60"
                     >
                       {enabledTasks.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -210,7 +210,7 @@ export function SessionTimeline({
                       onChange={(e) => setDraftDescription(e.target.value)}
                       placeholder="Add a note…"
                       rows={2}
-                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-none focus:border-copper/60 resize-none placeholder:text-steel-disabled"
+                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-hidden focus:border-copper/60 resize-none placeholder:text-steel-disabled"
                     />
                   </div>
 

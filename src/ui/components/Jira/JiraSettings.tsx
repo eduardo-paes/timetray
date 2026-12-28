@@ -9,7 +9,7 @@ import {
   normalizeIssueKey,
   parseProjects,
 } from '../../../domain/timesheet/Timesheet'
-import { buttonCls, cardCls, inputCls } from '../Settings/fieldStyles'
+import { buttonCls, cardCls, inputCls, rowCardCls } from '../Settings/fieldStyles'
 
 function Account() {
   const { jiraClient } = useServices()
@@ -43,7 +43,7 @@ function Account() {
 
   if (account) {
     return (
-      <div className={`${cardCls} flex items-center justify-between`}>
+      <div className={rowCardCls}>
         <div>
           <div className="text-sm text-steel-secondary">{account.site}</div>
           <div className="text-[10px] text-steel-muted mt-0.5">Connected as {account.email}</div>

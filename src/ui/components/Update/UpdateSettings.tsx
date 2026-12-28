@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useServices } from '../../../app/providers/AppProvider'
 import { useAppStore } from '../../../app/store/appStore'
-import { buttonCls, cardCls } from '../Settings/fieldStyles'
+import { buttonCls, rowCardCls } from '../Settings/fieldStyles'
 
 export function UpdateSettings({ onShowUpdate }: { onShowUpdate: () => void }) {
   const { updateService } = useServices()
@@ -39,7 +39,7 @@ export function UpdateSettings({ onShowUpdate }: { onShowUpdate: () => void }) {
       <p className="text-[10px] text-steel-disabled uppercase tracking-widest mb-3 font-medium">
         Updates
       </p>
-      <div className={`${cardCls} flex items-center justify-between gap-4`}>
+      <div className={rowCardCls}>
         <div>
           <div className="text-sm text-steel-secondary">TimeTray {version}</div>
           <div className="text-[10px] text-steel-muted mt-0.5" role="status">
@@ -52,7 +52,7 @@ export function UpdateSettings({ onShowUpdate }: { onShowUpdate: () => void }) {
         <button
           onClick={availableUpdate ? onShowUpdate : handleCheck}
           disabled={isChecking}
-          className={`${buttonCls} !mt-0 flex-shrink-0`}
+          className={`${buttonCls} shrink-0`}
         >
           {isChecking ? 'Checking…' : availableUpdate ? 'See update' : 'Check for updates'}
         </button>

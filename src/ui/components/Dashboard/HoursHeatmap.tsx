@@ -17,7 +17,7 @@ export function HoursHeatmap({ hours }: { hours: number[][] }) {
             <div
               key={`${day}-${h}`}
               title={`${WEEKDAYS[day]} ${clock(h)}–${clock((h + 1) % 24)}: ${formatHours(seconds)}`}
-              className="h-5 rounded-sm bg-obs-800 overflow-hidden hover:ring-1 hover:ring-steel-secondary"
+              className="h-5 rounded-xs bg-obs-800 overflow-hidden hover:ring-1 hover:ring-steel-secondary"
             >
               <div className="h-full bg-copper-bright" style={{ opacity: seconds / max }} />
             </div>
@@ -30,7 +30,7 @@ export function HoursHeatmap({ hours }: { hours: number[][] }) {
       </div>
       <div className="flex items-center gap-2 mt-3 text-[10px] text-steel-muted">
         0m
-        <span className="w-24 h-2 rounded-sm bg-gradient-to-r from-obs-800 to-copper-bright" />
+        <span className="w-24 h-2 rounded-xs bg-linear-to-r from-obs-800 to-copper-bright" />
         {formatHours(max)} in the period
       </div>
     </div>

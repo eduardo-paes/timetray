@@ -42,7 +42,9 @@ export function DayOverview({ summary, sessions }: Props) {
           </div>
         </div>
         <div className="bg-obs-800 rounded-[10px] p-4 border-t-2 border-t-copper/25">
-          <div className="text-[10px] text-steel-disabled uppercase tracking-wider mb-1">Sessions</div>
+          <div className="text-[10px] text-steel-disabled uppercase tracking-wider mb-1">
+            Sessions
+          </div>
           <div className="text-2xl font-mono font-bold text-steel-primary tabular-nums">
             {summary.sessionCount}
           </div>
@@ -51,7 +53,9 @@ export function DayOverview({ summary, sessions }: Props) {
 
       {/* Bar chart */}
       <div className="space-y-3">
-        <div className="text-[10px] text-steel-disabled uppercase tracking-widest">Time per Task</div>
+        <div className="text-[10px] text-steel-disabled uppercase tracking-widest">
+          Time per Task
+        </div>
         <div className="space-y-3">
           {summary.taskBreakdown.map(({ task, seconds, percentage }) => {
             const isExpanded = expandedTaskId === task.id
@@ -69,10 +73,10 @@ export function DayOverview({ summary, sessions }: Props) {
                   <span className="flex items-center gap-2 text-steel-secondary">
                     <ChevronRight
                       size={12}
-                      className={`transition-transform duration-200 text-steel-disabled flex-shrink-0 ${isExpanded ? 'rotate-90' : ''}`}
+                      className={`transition-transform duration-200 text-steel-disabled shrink-0 ${isExpanded ? 'rotate-90' : ''}`}
                     />
                     <span
-                      className="w-2 h-2 rounded-full flex-shrink-0"
+                      className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: task.color ?? '#7B8794' }}
                     />
                     <span>{task.name}</span>
@@ -100,10 +104,15 @@ export function DayOverview({ summary, sessions }: Props) {
                   <div className="overflow-hidden">
                     <div className="pt-2 pb-1 pl-9 space-y-1.5">
                       {groups.length === 0 ? (
-                        <div className="text-xs text-steel-disabled italic">No sessions recorded</div>
+                        <div className="text-xs text-steel-disabled italic">
+                          No sessions recorded
+                        </div>
                       ) : (
                         groups.map((group) => (
-                          <div key={group.label} className="flex justify-between items-center text-xs">
+                          <div
+                            key={group.label}
+                            className="flex justify-between items-center text-xs"
+                          >
                             <span
                               className={
                                 group.label === '(no description)'

@@ -25,7 +25,9 @@ export function DaySummary({ summary, selectedDate }: Props) {
           </div>
         </div>
         <div className="bg-obs-800 rounded-[10px] p-3 border-t-2 border-t-copper/25">
-          <div className="text-[10px] text-steel-disabled uppercase tracking-wider mb-1">Sessions</div>
+          <div className="text-[10px] text-steel-disabled uppercase tracking-wider mb-1">
+            Sessions
+          </div>
           <div className="text-xl font-mono font-bold text-steel-primary tabular-nums">
             {summary.sessionCount}
           </div>
@@ -38,7 +40,7 @@ export function DaySummary({ summary, selectedDate }: Props) {
             <div className="flex justify-between items-center text-xs">
               <span className="flex items-center gap-1.5 text-steel-secondary">
                 <span
-                  className="w-2 h-2 rounded-full flex-shrink-0"
+                  className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: task.color ?? '#7B8794' }}
                 />
                 <span className="truncate max-w-[100px]">{task.name}</span>

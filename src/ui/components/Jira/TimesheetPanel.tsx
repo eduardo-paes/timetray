@@ -167,7 +167,7 @@ export function TimesheetPanel({ date, onSelectDate, onOpenSettings, onClose }: 
   const thCls = 'px-3 py-2 text-left font-medium'
   const tdCls = 'border-t border-l border-obs-500 first:border-l-0 p-0'
   const inputCls = (invalid: boolean) =>
-    `w-full bg-transparent px-3 py-2 text-steel-primary placeholder:text-steel-disabled focus:outline-none focus:bg-obs-700 focus:ring-1 focus:ring-inset focus:ring-copper disabled:text-steel-muted ${
+    `w-full bg-transparent px-3 py-2 text-steel-primary placeholder:text-steel-disabled focus:outline-hidden focus:bg-obs-700 focus:ring-1 focus:ring-inset focus:ring-copper disabled:text-steel-muted ${
       invalid ? 'ring-1 ring-inset ring-red-500/60' : ''
     }`
 
@@ -223,7 +223,7 @@ export function TimesheetPanel({ date, onSelectDate, onOpenSettings, onClose }: 
                           checked={row.isSelected && !isBlocked(row)}
                           disabled={isBusy || isBlocked(row)}
                           onChange={(e) => patch(row.source, { isSelected: e.target.checked })}
-                          className="accent-[#C87A2B]"
+                          className="accent-copper"
                         />
                       </td>
                       <td className={tdCls}>
@@ -259,7 +259,7 @@ export function TimesheetPanel({ date, onSelectDate, onOpenSettings, onClose }: 
                           value={row.startText}
                           disabled={isBusy}
                           onChange={(e) => edit(row.source, { startText: e.target.value })}
-                          className={`${inputCls(row.startText === '')} [color-scheme:dark]`}
+                          className={`${inputCls(row.startText === '')} scheme-dark`}
                         />
                       </td>
                       <td className={tdCls}>
@@ -334,7 +334,7 @@ export function TimesheetPanel({ date, onSelectDate, onOpenSettings, onClose }: 
         )}
       </div>
 
-      <div className="flex items-center justify-between px-8 py-4 border-t border-obs-500/60 flex-shrink-0">
+      <div className="flex items-center justify-between px-8 py-4 border-t border-obs-500/60 shrink-0">
         <span className="text-sm text-steel-muted">
           Day total <b className="font-mono text-steel-primary">{formatHours(sum(rows))}</b>
           <span className="mx-3">·</span>

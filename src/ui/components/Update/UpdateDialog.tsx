@@ -34,7 +34,7 @@ export function UpdateDialog({ update, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="update-title"
-        className="bg-obs-800 border border-obs-500 rounded-[12px] w-[26rem] p-5 space-y-4"
+        className="bg-obs-800 border border-obs-500 rounded-[12px] w-104 p-5 space-y-4"
       >
         <h3 id="update-title" className="text-sm font-semibold text-steel-primary">
           TimeTray {update.version} is available
@@ -70,7 +70,9 @@ export function UpdateDialog({ update, onClose }: Props) {
         )}
 
         {error && (
-          <p className="text-xs text-red-400 break-words">The update was not installed. {error}</p>
+          <p className="text-xs text-red-400 wrap-break-word">
+            The update was not installed. {error}
+          </p>
         )}
 
         <div className="flex justify-end gap-2">

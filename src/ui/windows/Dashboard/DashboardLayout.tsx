@@ -184,7 +184,7 @@ export function DashboardLayout() {
   return (
     <div className="flex h-screen bg-obs-950 text-steel-primary overflow-hidden">
       {/* Left sidebar */}
-      <aside className="w-64 border-r border-obs-500/60 flex flex-col flex-shrink-0">
+      <aside className="w-64 border-r border-obs-500/60 flex flex-col shrink-0">
         <SidebarLeft
           tasks={store.tasks}
           activeTaskId={store.activeSession?.taskId ?? null}
@@ -246,7 +246,7 @@ export function DashboardLayout() {
           {/* Main area */}
           <main className="flex-1 flex flex-col overflow-hidden">
             {/* Header */}
-            <header className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 flex-shrink-0">
+            <header className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 shrink-0">
               <div>
                 <div className="text-[10px] text-steel-disabled uppercase tracking-widest mb-1">
                   Now Tracking
@@ -281,7 +281,7 @@ export function DashboardLayout() {
             </header>
 
             {/* Task switch buttons */}
-            <div className="px-8 py-4 flex gap-2 flex-wrap border-b border-obs-500/40 flex-shrink-0">
+            <div className="px-8 py-4 flex gap-2 flex-wrap border-b border-obs-500/40 shrink-0">
               {store.tasks
                 .filter((t) => t.enabled)
                 .map((task) => {
@@ -320,7 +320,7 @@ export function DashboardLayout() {
           </main>
 
           {/* Right sidebar */}
-          <aside className="w-64 border-l border-obs-500/60 flex flex-col flex-shrink-0">
+          <aside className="w-64 border-l border-obs-500/60 flex flex-col shrink-0">
             <SidebarRight
               daySessions={store.daySessions}
               tasks={store.tasks}

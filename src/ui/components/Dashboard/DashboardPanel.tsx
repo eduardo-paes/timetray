@@ -67,7 +67,7 @@ export function DashboardPanel({ onOpenDay, onClose }: Props) {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="flex items-center gap-6 px-8 py-5 border-b border-obs-500/60 flex-shrink-0">
+      <div className="flex items-center gap-6 px-8 py-5 border-b border-obs-500/60 shrink-0">
         <h2 className="text-lg font-semibold text-steel-primary">Dashboard</h2>
         <div className="flex gap-1" role="group" aria-label="Period">
           {PERIODS.map((days) => (

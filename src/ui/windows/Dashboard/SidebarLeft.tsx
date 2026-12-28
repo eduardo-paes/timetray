@@ -57,15 +57,15 @@ export function SidebarLeft(props: Props) {
         onNextMonth={props.onNextMonth}
       />
 
-      <div className="h-px bg-obs-400 flex-shrink-0" />
+      <div className="h-px bg-obs-400 shrink-0" />
 
-      <div className="flex items-center justify-between flex-shrink-0">
+      <div className="flex items-center justify-between shrink-0">
         <span className="text-[10px] text-steel-disabled uppercase tracking-widest font-medium">
           Tasks
         </span>
         <button
           onClick={props.onNewTask}
-          className="flex items-center gap-1 text-[11px] bg-copper hover:bg-copper-bright text-obs-950 font-medium px-2 py-0.5 rounded transition-colors"
+          className="flex items-center gap-1 text-[11px] bg-copper hover:bg-copper-bright text-obs-950 font-medium px-2 py-0.5 rounded-sm transition-colors"
         >
           <Plus size={10} strokeWidth={2.5} />
           New
@@ -83,7 +83,7 @@ export function SidebarLeft(props: Props) {
         />
       </div>
 
-      <div className="flex-shrink-0 pt-2 border-t border-obs-500/40">
+      <div className="shrink-0 pt-2 border-t border-obs-500/40">
         {props.updateVersion && (
           <button
             onClick={props.onShowUpdate}

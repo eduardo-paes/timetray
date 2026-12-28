@@ -25,7 +25,7 @@ export function SidebarRight({
 }: Props) {
   return (
     <div className="flex flex-col h-full p-4 gap-4 overflow-hidden">
-      <div className="flex-shrink-0">
+      <div className="shrink-0">
         <div className="text-[10px] text-steel-disabled uppercase tracking-widest font-medium mb-2">
           Sessions
         </div>
