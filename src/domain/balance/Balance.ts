@@ -1,6 +1,4 @@
-import { WorkSession } from '../session/WorkSession'
-import { PeriodSummary, buildPeriodSummary } from '../summary/PeriodSummary'
-import { Task } from '../task/Task'
+import { ReportEntry, TicketTotal, groupByDay, groupByTicket } from '../timesheet/Report'
 import { DateRange, datesIn, isWeekday } from './Period'
 
 const MAX_DAILY_BUCKETS = 62
@@ -17,10 +15,9 @@ export interface BalanceSettings {
   /** Epoch milliseconds; 0 for a rate the user typed. */
   rateUpdatedAt: number
   rateNextUpdateAt: number
-  paidTasks: Record<string, boolean>
 }
 
-export function parseBalanceSettings(json: string | undefined, tasks: Task[]): BalanceSettings {
+export function parseBalanceSettings(json: string | undefined): BalanceSettings {
   const defaults: BalanceSettings = {
     hourlyRate: 0,
     sourceCurrency: 'USD',
@@ -29,14 +26,11 @@ export function parseBalanceSettings(json: string | undefined, tasks: Task[]): B
     isAutoRate: true,
     rateUpdatedAt: 0,
     rateNextUpdateAt: 0,
-    paidTasks: Object.fromEntries(
-      tasks.map((t) => [t.id, t.name.trim().toLowerCase() !== 'break']),
-    ),
   }
   if (!json) return defaults
   try {
     const saved = JSON.parse(json) as Partial<BalanceSettings> | null
-    return { ...defaults, ...saved, paidTasks: { ...defaults.paidTasks, ...saved?.paidTasks } }
+    return { ...defaults, ...saved }
   } catch {
     return defaults
   }
@@ -54,42 +48,38 @@ export function toTarget(seconds: number, settings: BalanceSettings): number {
 /** One day, or one month when the period is too long to show every day. */
 export interface Bucket extends DateRange {
   seconds: number
-  /** Paid seconds from the start of the period to the end of this bucket. */
+  /** Seconds from the start of the period to the end of this bucket. */
   accumulated: number
 }
 
+interface DaySeconds {
+  date: string
+  seconds: number
+}
+
 export interface Balance {
-  paid: PeriodSummary
-  unpaidSeconds: number
+  totalSeconds: number
+  activeDays: number
+  tickets: TicketTotal[]
   buckets: Bucket[]
-  /** Paid seconds expected by the end of the period; null when there is nothing to go by. */
+  /** Seconds expected by the end of the period; null when there is nothing to go by. */
   forecastSeconds: number | null
 }
 
-export function buildBalance(
-  range: DateRange,
-  sessions: WorkSession[],
-  tasks: Task[],
-  settings: BalanceSettings,
-  today: string,
-): Balance {
-  const dates = datesIn(range)
-  const isPaid = (s: WorkSession) => settings.paidTasks[s.taskId] ?? true
-  const paid = buildPeriodSummary(dates, sessions.filter(isPaid), tasks)
-  const unpaid = buildPeriodSummary(
-    dates,
-    sessions.filter((s) => !isPaid(s)),
-    tasks,
-  )
+export function buildBalance(range: DateRange, entries: ReportEntry[], today: string): Balance {
+  const logged = new Map(groupByDay(entries).map((d) => [d.date, d.seconds]))
+  const days = datesIn(range).map((date) => ({ date, seconds: logged.get(date) ?? 0 }))
+  const totalSeconds = days.reduce((sum, d) => sum + d.seconds, 0)
   return {
-    paid,
-    unpaidSeconds: unpaid.totalSeconds,
-    buckets: toBuckets(paid.days),
-    forecastSeconds: forecast(paid, range, today),
+    totalSeconds,
+    activeDays: days.filter((d) => d.seconds > 0).length,
+    tickets: groupByTicket(entries),
+    buckets: toBuckets(days),
+    forecastSeconds: forecast(days, totalSeconds, range, today),
   }
 }
 
-function toBuckets(days: PeriodSummary['days']): Bucket[] {
+function toBuckets(days: DaySeconds[]): Bucket[] {
   const isDaily = days.length <= MAX_DAILY_BUCKETS
   const buckets: Bucket[] = []
   let accumulated = 0
@@ -108,13 +98,18 @@ function toBuckets(days: PeriodSummary['days']): Bucket[] {
 }
 
 /** Assumes every weekday left reaches the average of the days already worked. */
-function forecast(paid: PeriodSummary, { from, to }: DateRange, today: string): number | null {
+function forecast(
+  days: DaySeconds[],
+  totalSeconds: number,
+  { from, to }: DateRange,
+  today: string,
+): number | null {
   if (today < from || today > to) return null
-  const worked = paid.days.filter((d) => d.date < today && d.seconds > 0)
+  const worked = days.filter((d) => d.date < today && d.seconds > 0)
   if (worked.length === 0) return null
   const average = worked.reduce((sum, d) => sum + d.seconds, 0) / worked.length
-  const todaySeconds = paid.days.find((d) => d.date === today)!.seconds
+  const todaySeconds = days.find((d) => d.date === today)!.seconds
   const leftToday = isWeekday(today) ? Math.max(0, average - todaySeconds) : 0
-  const weekdaysLeft = paid.days.filter((d) => d.date > today && isWeekday(d.date)).length
-  return paid.totalSeconds + leftToday + average * weekdaysLeft
+  const weekdaysLeft = days.filter((d) => d.date > today && isWeekday(d.date)).length
+  return totalSeconds + leftToday + average * weekdaysLeft
 }

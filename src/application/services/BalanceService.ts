@@ -1,7 +1,6 @@
 import { SettingsRepository } from '../../infrastructure/persistence/SettingsRepository'
 import { ExchangeRate, ExchangeRateClient } from '../../infrastructure/rates/ExchangeRateClient'
 import { BalanceSettings, parseBalanceSettings } from '../../domain/balance/Balance'
-import { Task } from '../../domain/task/Task'
 
 const SETTINGS_KEY = 'balanceSettings'
 
@@ -11,8 +10,8 @@ export class BalanceService {
     private rates: Pick<ExchangeRateClient, 'getRate'>,
   ) {}
 
-  async getSettings(tasks: Task[]): Promise<BalanceSettings> {
-    return parseBalanceSettings(await this.settingsRepo.get(SETTINGS_KEY), tasks)
+  async getSettings(): Promise<BalanceSettings> {
+    return parseBalanceSettings(await this.settingsRepo.get(SETTINGS_KEY))
   }
 
   async saveSettings(settings: BalanceSettings): Promise<void> {
@@ -27,15 +26,15 @@ export class BalanceService {
    * Saves the current rate when the saved one is outdated. Forced, it also replaces a fresh or
    * manual one. Returns whether it saved anything.
    */
-  async refreshRate(tasks: Task[], isForced = false): Promise<boolean> {
+  async refreshRate(isForced = false): Promise<boolean> {
     const { hourlyRate, isAutoRate, rateNextUpdateAt, sourceCurrency, targetCurrency } =
-      await this.getSettings(tasks)
+      await this.getSettings()
     const isDue = isForced || (isAutoRate && rateNextUpdateAt <= Date.now())
     if (hourlyRate <= 0 || sourceCurrency === targetCurrency || !isDue) return false
 
     const found = await this.rates.getRate(sourceCurrency, targetCurrency, isForced)
     // Read again: the user may have saved other settings while the request was running
-    const latest = await this.getSettings(tasks)
+    const latest = await this.getSettings()
     if (
       (!latest.isAutoRate && !isForced) ||
       latest.sourceCurrency !== sourceCurrency ||

@@ -127,7 +127,7 @@ export function BalanceChart({ balance, settings, mode, today, onOpen }: Props) 
               onFocus={() => setHovered(i)}
               onBlur={() => setHovered(null)}
               aria-label={`${bucketLabel(bucket)}: ${formatMoney(valueOf(bucket), settings.targetCurrency)}`}
-              className="relative flex-1 min-w-0 h-full px-px flex items-end justify-center outline-none"
+              className="relative flex-1 min-w-0 h-full px-px flex items-end justify-center outline-hidden"
             >
               {isAccumulated ? (
                 hovered === i && i <= current && <span className="w-px h-full bg-steel-disabled" />
@@ -150,7 +150,7 @@ export function BalanceChart({ balance, settings, mode, today, onOpen }: Props) 
 
         {active && hovered !== null && (
           <div
-            className="absolute bottom-full mb-1 -translate-x-1/2 px-2.5 py-1.5 rounded bg-obs-600 text-xs text-steel-primary whitespace-nowrap pointer-events-none"
+            className="absolute bottom-full mb-1 -translate-x-1/2 px-2.5 py-1.5 rounded-sm bg-obs-600 text-xs text-steel-primary whitespace-nowrap pointer-events-none"
             style={{ left: `clamp(6rem, ${x(hovered)}%, 100% - 6rem)` }}
           >
             <b className="tabular-nums">{formatMoney(valueOf(active), settings.targetCurrency)}</b>{' '}

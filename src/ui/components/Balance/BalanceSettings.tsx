@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useServices } from '../../../app/providers/AppProvider'
-import { useAppStore } from '../../../app/store/appStore'
 import { BalanceSettings as Settings, toSource, toTarget } from '../../../domain/balance/Balance'
 import { ExchangeRate } from '../../../infrastructure/rates/ExchangeRateClient'
 import { CURRENCIES, formatMoney, parseAmount } from '../../../shared/money'
@@ -46,14 +45,13 @@ function withRate(draft: Draft, { rate, updatedAt, nextUpdateAt }: ExchangeRate)
 
 export function BalanceSettings() {
   const { balanceService } = useServices()
-  const tasks = useAppStore((s) => s.tasks)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [rateError, setRateError] = useState<string | null>(null)
 
   useEffect(() => {
     balanceService
-      .getSettings(tasks)
+      .getSettings()
       .then((s) =>
         setDraft({
           ...s,
@@ -62,7 +60,7 @@ export function BalanceSettings() {
         }),
       )
       .catch((e) => setMessage(String(e)))
-  }, [balanceService, tasks])
+  }, [balanceService])
 
   const from = draft?.sourceCurrency
   const to = draft?.targetCurrency
@@ -194,35 +192,6 @@ export function BalanceSettings() {
             {rateError ? <span className="text-red-400">{rateError}</span> : <RateSource />}
           </div>
         )}
-
-        <div className="pt-3 border-t border-obs-500">
-          <p className="mb-2">Paid tasks</p>
-          <div className="flex flex-wrap gap-2">
-            {tasks.map((task) => {
-              const isPaid = draft.paidTasks[task.id] ?? true
-              return (
-                <label
-                  key={task.id}
-                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] border cursor-pointer transition-colors ${
-                    isPaid
-                      ? 'bg-copper/10 border-copper/40 text-steel-primary'
-                      : 'border-obs-500 text-steel-muted hover:text-steel-secondary'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isPaid}
-                    onChange={(e) =>
-                      change({ paidTasks: { ...draft.paidTasks, [task.id]: e.target.checked } })
-                    }
-                    className="accent-copper"
-                  />
-                  {task.name}
-                </label>
-              )
-            })}
-          </div>
-        </div>
 
         <div className="flex items-center gap-3 pt-3 border-t border-obs-500">
           <p className="text-steel-muted">

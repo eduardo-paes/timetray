@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { TrendingUp, Wallet } from 'lucide-react'
-import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
 import {
   BalanceSettings,
@@ -10,17 +9,20 @@ import {
   toTarget,
 } from '../../../domain/balance/Balance'
 import { DateRange, PeriodKind, periodAround, shiftPeriod } from '../../../domain/balance/Period'
-import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
+import { ReportedWorklog } from '../../../infrastructure/jira/JiraClient'
 import { formatHours } from '../../../shared/duration'
 import { formatMoney } from '../../../shared/money'
-import { isoToLocalDate, todayString } from '../../../shared/utils'
-import { useTimer } from '../../hooks/useTimer'
+import { todayString } from '../../../shared/utils'
 import { formatDay } from '../Dashboard/formatDay'
-import { PanelHeader } from '../Jira/PanelHeader'
+import { ConnectNotice, PanelHeader } from '../Jira/PanelHeader'
 import { inputCls } from '../Settings/fieldStyles'
 import { BalanceChart, ChartMode } from './BalanceChart'
 import { RateSource } from './RateSource'
 import { RefreshRateButton } from './RefreshRateButton'
+
+const MAX_TICKETS = 10
+// Jira is asked once per ticket, so wait until the user is done typing a date
+const TYPING_DELAY_MS = 600
 
 const PERIODS: Array<{ kind: PeriodKind; label: string }> = [
   { kind: 'week', label: 'Week' },
@@ -40,10 +42,15 @@ interface Period {
   range: DateRange
 }
 
-interface Loaded extends Period {
-  settings: BalanceSettings
-  sessions: WorkSession[]
+interface Report {
+  /** Compared by reference: a report of any other period is outdated. */
+  period: Period
+  isConnected: boolean
+  entries: ReportedWorklog[]
+  error: string | null
 }
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function formatDate(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
@@ -66,53 +73,69 @@ function periodTitle({ kind, range }: Period): string {
 }
 
 export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
-  const { sessionService, balanceService } = useServices()
-  const tasks = useAppStore((s) => s.tasks)
-  const activeSessionId = useAppStore((s) => s.activeSession?.id)
+  const { jiraClient, balanceService } = useServices()
   const today = todayString()
   const [period, setPeriod] = useState<Period>({
     kind: 'month',
     range: periodAround('month', today),
   })
-  const [data, setData] = useState<Loaded | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [rateVersion, setRateVersion] = useState(0)
-  // Re-renders every second while a session runs, so the balance grows live
-  useTimer()
+  const [settings, setSettings] = useState<BalanceSettings | null>(null)
+  const [settingsError, setSettingsError] = useState<string | null>(null)
+  const [report, setReport] = useState<Report | null>(null)
+  const [previous, setPrevious] = useState<Report | null>(null)
+  const [mode, setMode] = useState<ChartMode>('accumulated')
 
   const { kind, range } = period
   const isValid = range.from !== '' && range.to !== '' && range.from <= range.to
   const isCurrent = range.from <= today && today <= range.to
 
-  // Runs beside the load below, so a slow network never holds back the saved balance
-  useEffect(() => {
-    balanceService
-      .refreshRate(tasks)
-      .then((hasChanged) => hasChanged && setRateVersion((n) => n + 1))
-      .catch((e) => console.warn('[TimeTray] Exchange rate refresh failed:', e))
-  }, [balanceService, tasks])
+  const hasRate = settings !== null && settings.hourlyRate > 0
+  const current = report?.period === period ? report : null
 
   useEffect(() => {
-    if (!isValid) return
+    const load = () => balanceService.getSettings().then(setSettings)
+    load().catch((e) => setSettingsError(String(e)))
+    // Runs beside the first load, so a slow network never holds back the saved settings
+    balanceService
+      .refreshRate()
+      .then((hasChanged) => (hasChanged ? load() : undefined))
+      .catch((e) => console.warn('[TimeTray] Exchange rate refresh failed:', e))
+  }, [balanceService])
+
+  useEffect(() => {
+    if (!isValid || !hasRate) return
+    const { kind, range } = period
     let isStale = false
-    const previous = shiftPeriod(kind, range, -1)
-    Promise.all([
-      balanceService.getSettings(tasks),
-      sessionService.getSessionsByDateRange(previous.from, range.to),
-    ])
-      .then(([settings, sessions]) => {
-        if (isStale) return
-        setData({ kind, range, settings, sessions })
-        setError(null)
-      })
-      .catch((e) => !isStale && setError(String(e)))
+
+    async function read({ from, to }: DateRange): Promise<Report> {
+      try {
+        const isConnected = (await jiraClient.getAccount()) !== null
+        const entries = isConnected ? await jiraClient.getReport(from, to) : []
+        return { period, isConnected, entries, error: null }
+      } catch (e) {
+        return { period, isConnected: true, entries: [], error: messageOf(e) }
+      }
+    }
+
+    async function load() {
+      const found = await read(range)
+      if (isStale) return
+      setReport(found)
+      if (!found.isConnected || found.error) return
+      // Only a comparison, so it must not delay the period the user asked for
+      const before = await read(shiftPeriod(kind, range, -1))
+      if (!isStale) setPrevious(before)
+    }
+
+    const timer = setTimeout(load, kind === 'custom' ? TYPING_DELAY_MS : 0)
     return () => {
       isStale = true
+      clearTimeout(timer)
     }
-  }, [balanceService, sessionService, tasks, kind, range, isValid, activeSessionId, rateVersion])
+  }, [jiraClient, period, isValid, hasRate])
 
   async function refreshRate() {
-    if (await balanceService.refreshRate(tasks, true)) setRateVersion((n) => n + 1)
+    if (await balanceService.refreshRate(true)) setSettings(await balanceService.getSettings())
   }
 
   function selectKind(next: PeriodKind) {
@@ -176,20 +199,39 @@ export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
             )}
           </div>
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {settingsError && <p className="text-sm text-red-400">{settingsError}</p>}
           {!isValid && (
             <p className="text-sm text-steel-muted">The start date must not be after the end.</p>
           )}
-          {isValid && data && data.settings.hourlyRate <= 0 && (
-            <SetupNotice onOpenSettings={onOpenSettings} />
+          {isValid && settings && !hasRate && <SetupNotice onOpenSettings={onOpenSettings} />}
+          {isValid && hasRate && !current && (
+            <p className="text-sm text-steel-muted">Reading from Jira…</p>
           )}
-          {isValid && data && data.settings.hourlyRate > 0 && (
+          {isValid && current?.error && (
+            <p className="text-sm text-red-400">
+              {current.error}{' '}
+              <button
+                onClick={() => setPeriod({ ...period })}
+                className="text-copper-bright hover:underline"
+              >
+                Try again
+              </button>
+            </p>
+          )}
+          {isValid && current && !current.isConnected && (
+            <ConnectNotice onOpenSettings={onOpenSettings} />
+          )}
+          {isValid && hasRate && current?.isConnected && !current.error && (
             <Content
-              {...data}
+              {...period}
+              settings={settings}
+              entries={current.entries}
+              previous={previous?.period === period ? previous : null}
               today={today}
+              mode={mode}
+              onChangeMode={setMode}
               onOpenBucket={openBucket}
               onRefreshRate={refreshRate}
-              onOpenDay={onOpenDay}
               onOpenSettings={onOpenSettings}
             />
           )}
@@ -199,23 +241,26 @@ export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
   )
 }
 
-interface ContentProps extends Loaded {
+interface ContentProps extends Period {
+  settings: BalanceSettings
+  entries: ReportedWorklog[]
+  /** null while it is still being read. */
+  previous: Report | null
   today: string
+  mode: ChartMode
+  onChangeMode: (mode: ChartMode) => void
   onOpenBucket: (bucket: Bucket) => void
   onRefreshRate: () => Promise<void>
-  onOpenDay: (date: string) => void
   onOpenSettings: () => void
 }
 
 function Content(props: ContentProps) {
-  const { kind, range, settings, sessions, today } = props
-  const tasks = useAppStore((s) => s.tasks)
-  const activeSession = useAppStore((s) => s.activeSession)
-  const [mode, setMode] = useState<ChartMode>('accumulated')
+  const { kind, range, settings, entries, previous, today, mode } = props
+  const [isShowingAll, setIsShowingAll] = useState(false)
 
-  const balance = buildBalance(range, sessions, tasks, settings, today)
-  const previous = buildBalance(shiftPeriod(kind, range, -1), sessions, tasks, settings, today)
-  const { paid, unpaidSeconds, buckets, forecastSeconds } = balance
+  const balance = buildBalance(range, entries, today)
+  const { totalSeconds, activeDays, tickets, buckets, forecastSeconds } = balance
+  const previousSeconds = (previous?.entries ?? []).reduce((sum, e) => sum + e.seconds, 0)
 
   const isConverted = settings.sourceCurrency !== settings.targetCurrency
   const money = (seconds: number) =>
@@ -224,33 +269,25 @@ function Content(props: ContentProps) {
     formatMoney(toSource(seconds, settings), settings.sourceCurrency)
 
   const isCurrent = range.from <= today && today <= range.to
-  const isEarningNow =
-    isCurrent && activeSession !== null && (settings.paidTasks[activeSession.taskId] ?? true)
   const periodName = kind === 'custom' ? 'period' : kind
-  const longestTask = paid.taskBreakdown[0]?.seconds ?? 0
-  const perDay = paid.totalSeconds / (paid.activeDays || 1)
+  const perDay = totalSeconds / (activeDays || 1)
+  const shownTickets = isShowingAll ? tickets : tickets.slice(0, MAX_TICKETS)
 
   return (
     <>
-      <section className="relative overflow-hidden rounded-[12px] border border-copper/25 bg-gradient-to-br from-copper/15 via-obs-800 to-obs-800 p-6">
+      <section className="relative overflow-hidden rounded-[12px] border border-copper/25 bg-linear-to-br from-copper/15 via-obs-800 to-obs-800 p-6">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <div className="flex items-center gap-2 text-xs text-steel-secondary mb-2">
+            <div className="text-xs text-steel-secondary mb-2">
               {isCurrent ? `Earned so far this ${periodName}` : 'Earned in this period'}
-              {isEarningNow && (
-                <span className="flex items-center gap-1.5 text-copper-bright">
-                  <span className="w-1.5 h-1.5 rounded-full bg-copper-bright animate-pulse" />
-                  Earning now
-                </span>
-              )}
             </div>
             <div className="text-5xl font-mono font-bold tabular-nums tracking-tight text-steel-primary">
-              {money(paid.totalSeconds)}
+              {money(totalSeconds)}
             </div>
             <div className="mt-3 text-xs text-steel-muted tabular-nums">
               {isConverted && (
                 <>
-                  <span className="text-steel-secondary">{sourceMoney(paid.totalSeconds)}</span>
+                  <span className="text-steel-secondary">{sourceMoney(totalSeconds)}</span>
                   {` · 1 ${settings.sourceCurrency} = ${Number(settings.conversionRate.toPrecision(5))} ${settings.targetCurrency} `}
                   <RefreshRateButton onRefresh={props.onRefreshRate} />
                   {' · '}
@@ -283,7 +320,7 @@ function Content(props: ContentProps) {
               <div className="h-1.5 mt-2 rounded-full bg-obs-600 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-copper-bright"
-                  style={{ width: `${(paid.totalSeconds / forecastSeconds) * 100}%` }}
+                  style={{ width: `${(totalSeconds / forecastSeconds) * 100}%` }}
                 />
               </div>
               <div className="mt-1.5 text-[10px] text-steel-muted">
@@ -296,44 +333,28 @@ function Content(props: ContentProps) {
 
       <div className="grid grid-cols-3 gap-3">
         <Tile
-          label="Paid time"
-          value={formatHours(paid.totalSeconds)}
-          note={unpaidSeconds > 0 ? `${formatHours(unpaidSeconds)} not paid` : 'All time is paid'}
+          label="Logged in Jira"
+          value={formatHours(totalSeconds)}
+          note={`${tickets.length} ${tickets.length === 1 ? 'ticket' : 'tickets'}`}
         />
         <Tile
           label="Average per worked day"
           value={money(perDay)}
-          note={`${formatHours(perDay)} over ${paid.activeDays} ${paid.activeDays === 1 ? 'day' : 'days'}`}
+          note={`${formatHours(perDay)} over ${activeDays} ${activeDays === 1 ? 'day' : 'days'}`}
         />
         <Tile
           label={kind === 'custom' ? 'Same length before' : `The ${kind} before`}
-          value={money(previous.paid.totalSeconds)}
-          note={`${formatHours(previous.paid.totalSeconds)} paid`}
+          value={previous && !previous.error ? money(previousSeconds) : '–'}
+          note={
+            previous
+              ? (previous.error ?? `${formatHours(previousSeconds)} logged`)
+              : 'Reading from Jira…'
+          }
         />
       </div>
 
-      {paid.longSessions.length > 0 && (
-        <div className="px-4 py-3 rounded-[10px] bg-copper/10 border border-copper/40 text-xs text-steel-secondary">
-          Paid sessions over 8 hours. If the timer was left running, this balance is too high.
-          <div className="flex flex-wrap gap-x-4 mt-1.5">
-            {paid.longSessions.map((s) => {
-              const date = isoToLocalDate(s.startedAt)
-              return (
-                <button
-                  key={s.id}
-                  onClick={() => props.onOpenDay(date)}
-                  className="text-copper-bright hover:underline"
-                >
-                  {formatDay(date)}: {formatHours(elapsedSeconds(s))}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {paid.totalSeconds === 0 ? (
-        <p className="text-sm text-steel-muted">No paid time tracked in this period.</p>
+      {totalSeconds === 0 ? (
+        <p className="text-sm text-steel-muted">No hours logged in Jira in this period.</p>
       ) : (
         <>
           <section>
@@ -349,7 +370,7 @@ function Content(props: ContentProps) {
                   },
                 ]}
                 value={mode}
-                onChange={setMode}
+                onChange={props.onChangeMode}
               />
             </div>
             <BalanceChart
@@ -363,25 +384,33 @@ function Content(props: ContentProps) {
           </section>
 
           <section>
-            <h3 className="text-sm font-medium text-steel-primary mb-3">Earnings per task</h3>
-            {paid.taskBreakdown.map(({ task, seconds, percentage }) => (
-              <div key={task.id} className="mb-3">
+            <h3 className="text-sm font-medium text-steel-primary mb-3">Earnings per ticket</h3>
+            {shownTickets.map(({ issueKey, summary, seconds }) => (
+              <div key={issueKey} className="mb-3">
                 <div className="flex justify-between gap-4 text-xs mb-1">
-                  <span className="text-steel-secondary truncate">{task.name}</span>
+                  <span className="text-steel-secondary truncate" title={summary}>
+                    <span className="font-mono text-steel-muted mr-2">{issueKey}</span>
+                    {summary}
+                  </span>
                   <span className="text-steel-muted tabular-nums whitespace-nowrap">
                     <b className="text-steel-primary">{money(seconds)}</b> · {formatHours(seconds)}{' '}
-                    · {percentage}%
+                    · {Math.round((seconds / totalSeconds) * 100)}%
                   </span>
                 </div>
                 <div
-                  className="h-2 rounded-r"
-                  style={{
-                    width: `${Math.max((seconds / longestTask) * 100, 0.5)}%`,
-                    backgroundColor: task.color ?? '#7B8794',
-                  }}
+                  className="h-2 rounded-r bg-copper"
+                  style={{ width: `${Math.max((seconds / tickets[0].seconds) * 100, 0.5)}%` }}
                 />
               </div>
             ))}
+            {tickets.length > MAX_TICKETS && (
+              <button
+                onClick={() => setIsShowingAll(!isShowingAll)}
+                className="text-xs text-copper-bright hover:underline"
+              >
+                {isShowingAll ? 'Show fewer' : `Show all ${tickets.length} tickets`}
+              </button>
+            )}
           </section>
         </>
       )}
@@ -397,7 +426,7 @@ function SetupNotice({ onOpenSettings }: { onOpenSettings: () => void }) {
       </div>
       <h3 className="text-base font-semibold text-steel-primary">How much is your hour worth?</h3>
       <p className="mt-1 mb-5 max-w-sm text-sm text-steel-muted">
-        Set your hourly rate and currencies to turn the time you already tracked into a balance.
+        Set your hourly rate and currencies to turn the hours you logged in Jira into a balance.
       </p>
       <button
         onClick={onOpenSettings}
