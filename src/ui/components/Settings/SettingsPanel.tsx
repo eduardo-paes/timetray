@@ -7,6 +7,7 @@ import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
 import { escapeCsv } from '../../../shared/csv'
 import { daysAgo, todayString } from '../../../shared/utils'
+import { BalanceSettings } from '../Balance/BalanceSettings'
 import { JiraSettings } from '../Jira/JiraSettings'
 
 interface Props {
@@ -376,6 +377,8 @@ export function SettingsPanel({ onClose, onSessionsChanged }: Props) {
             </button>
           </div>
         </section>
+
+        <BalanceSettings />
 
         <JiraSettings />
 

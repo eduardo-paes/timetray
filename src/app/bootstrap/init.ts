@@ -4,6 +4,7 @@ import { SessionRepository } from '../../infrastructure/persistence/SessionRepos
 import { TaskService } from '../../application/services/TaskService'
 import { SessionService } from '../../application/services/SessionService'
 import { TimesheetService } from '../../application/services/TimesheetService'
+import { BalanceService } from '../../application/services/BalanceService'
 import { WorklogRepository } from '../../infrastructure/persistence/WorklogRepository'
 import { SettingsRepository } from '../../infrastructure/persistence/SettingsRepository'
 import { JiraClient, tauriTransport } from '../../infrastructure/jira/JiraClient'
@@ -13,6 +14,7 @@ export interface AppServices {
   taskService: TaskService
   sessionService: SessionService
   timesheetService: TimesheetService
+  balanceService: BalanceService
   jiraClient: JiraClient
 }
 
@@ -27,11 +29,14 @@ export async function initializeApp(): Promise<AppServices> {
   const taskService = new TaskService(taskRepo)
   const sessionService = new SessionService(sessionRepo)
 
+  const settingsRepo = new SettingsRepository(db)
+  const balanceService = new BalanceService(settingsRepo)
+
   const jiraClient = new JiraClient(tauriTransport)
   const timesheetService = new TimesheetService(
     sessionRepo,
     new WorklogRepository(db),
-    new SettingsRepository(db),
+    settingsRepo,
     jiraClient,
   )
 
@@ -42,5 +47,5 @@ export async function initializeApp(): Promise<AppServices> {
 
   await taskService.seedIfEmpty()
 
-  return { taskService, sessionService, timesheetService, jiraClient }
+  return { taskService, sessionService, timesheetService, balanceService, jiraClient }
 }

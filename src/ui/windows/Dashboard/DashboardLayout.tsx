@@ -3,6 +3,7 @@ import { Play } from 'lucide-react'
 import { SettingsPanel } from '../../components/Settings/SettingsPanel'
 import { TimesheetPanel } from '../../components/Jira/TimesheetPanel'
 import { DashboardPanel } from '../../components/Dashboard/DashboardPanel'
+import { BalancePanel } from '../../components/Balance/BalancePanel'
 import { ReportPanel } from '../../components/Jira/ReportPanel'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
@@ -186,7 +187,9 @@ export function DashboardLayout() {
           selectedDate={store.selectedDate}
           viewedMonth={store.viewedMonth}
           calendarDays={store.calendarDays}
-          onSelectDate={view === 'dashboard' ? openDay : store.setSelectedDate}
+          onSelectDate={
+            view === 'dashboard' || view === 'balance' ? openDay : store.setSelectedDate
+          }
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
           onSwitchTask={handleSwitchTask}
@@ -201,6 +204,13 @@ export function DashboardLayout() {
 
       {view === 'dashboard' && (
         <DashboardPanel onOpenDay={openDay} onClose={() => setView('home')} />
+      )}
+      {view === 'balance' && (
+        <BalancePanel
+          onOpenDay={openDay}
+          onOpenSettings={() => setView('settings')}
+          onClose={() => setView('home')}
+        />
       )}
       {view === 'settings' && (
         <SettingsPanel onClose={() => setView('home')} onSessionsChanged={refreshSessions} />

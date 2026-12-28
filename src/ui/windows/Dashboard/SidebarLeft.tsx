@@ -1,14 +1,15 @@
-import { ChartColumn, House, LayoutDashboard, Plus, Send, Settings } from 'lucide-react'
+import { ChartColumn, House, LayoutDashboard, Plus, Send, Settings, Wallet } from 'lucide-react'
 import { Calendar } from '../../components/Calendar/Calendar'
 import { TaskList } from '../../components/TaskList/TaskList'
 import { Task } from '../../../domain/task/Task'
 import { CalendarDay } from '../../../domain/calendar/CalendarDay'
 
-export type View = 'home' | 'dashboard' | 'timesheet' | 'report' | 'settings'
+export type View = 'home' | 'dashboard' | 'balance' | 'timesheet' | 'report' | 'settings'
 
 const NAV_ITEMS: Array<{ view: View; label: string; Icon: typeof House }> = [
   { view: 'home', label: 'Home', Icon: House },
   { view: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
+  { view: 'balance', label: 'Balance', Icon: Wallet },
   { view: 'timesheet', label: 'Log to Jira', Icon: Send },
   { view: 'report', label: 'Monthly report', Icon: ChartColumn },
   { view: 'settings', label: 'Settings', Icon: Settings },

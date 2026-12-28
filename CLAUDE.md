@@ -62,6 +62,10 @@ worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 - **Icons**: all UI icons use `lucide-react`. Tray icons use canvas drawing functions in `TrayAdapter.ts`.
 - **Colors**: Tailwind custom palette — `obs-*` (Obsidian grays), `steel-*` (text hierarchy), `copper`/`copper-bright` (accent).
 
+## Balance
+
+`domain/balance/` turns paid sessions into earnings. `BalanceService` keeps the hourly rate, currencies, conversion rate and paid tasks as JSON under `balanceSettings` in the `settings` table. Rates are not versioned: changing one recalculates past periods too.
+
 ## Jira
 
 `domain/timesheet/` turns sessions into worklogs, `TimesheetService` sends them, `JiraClient` talks to the REST API through the `jira_request` command. The API token stays in Rust (`jira.rs`, system credential store) and is never returned to the webview. Jira is the source of truth: always read a ticket's worklogs before writing, and match sent rows through the `worklogs` table. Design: `docs/superpowers/specs/2026-12-21-jira-worklogs-design.md`.
