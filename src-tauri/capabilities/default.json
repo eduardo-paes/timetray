@@ -22,6 +22,8 @@
     "sql:allow-select",
     "sql:allow-close",
     "process:allow-exit",
+    "process:allow-restart",
+    "updater:default",
     "dialog:allow-save",
     { "identifier": "fs:allow-write-text-file", "allow": [{ "path": "**" }] },
     {

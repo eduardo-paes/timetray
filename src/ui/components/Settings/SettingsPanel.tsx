@@ -8,11 +8,13 @@ import { useServices } from '../../../app/providers/AppProvider'
 import { escapeCsv } from '../../../shared/csv'
 import { daysAgo, todayString } from '../../../shared/utils'
 import { BalanceSettings } from '../Balance/BalanceSettings'
+import { UpdateSettings } from '../Update/UpdateSettings'
 import { JiraSettings } from '../Jira/JiraSettings'
 
 interface Props {
   onClose: () => void
   onSessionsChanged: () => void
+  onShowUpdate: () => void
 }
 
 type Modal = 'export' | 'import' | 'clear' | null
@@ -309,7 +311,7 @@ function ClearModal({ onClose, onCleared }: { onClose: () => void; onCleared: ()
 
 // --- Main panel ---
 
-export function SettingsPanel({ onClose, onSessionsChanged }: Props) {
+export function SettingsPanel({ onClose, onSessionsChanged, onShowUpdate }: Props) {
   const [autostart, setAutostart] = useState(false)
   const [autostartLoading, setAutostartLoading] = useState(true)
   const [modal, setModal] = useState<Modal>(null)
@@ -377,6 +379,8 @@ export function SettingsPanel({ onClose, onSessionsChanged }: Props) {
             </button>
           </div>
         </section>
+
+        <UpdateSettings onShowUpdate={onShowUpdate} />
 
         <BalanceSettings />
 

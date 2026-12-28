@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { Task } from '../../domain/task/Task'
 import { WorkSession } from '../../domain/session/WorkSession'
 import { CalendarDay } from '../../domain/calendar/CalendarDay'
+import { AvailableUpdate } from '../../infrastructure/updater/AppUpdater'
 import { todayString } from '../../shared/utils'
 
 export interface AppState {
@@ -30,6 +31,9 @@ export interface AppState {
 
   settings: Record<string, string>
   setSetting: (key: string, value: string) => void
+
+  availableUpdate: AvailableUpdate | null
+  setAvailableUpdate: (update: AvailableUpdate | null) => void
 
   isLoading: boolean
   setLoading: (loading: boolean) => void
@@ -71,6 +75,9 @@ export const useAppStore = create<AppState>((set) => ({
 
   settings: {},
   setSetting: (key, value) => set((s) => ({ settings: { ...s.settings, [key]: value } })),
+
+  availableUpdate: null,
+  setAvailableUpdate: (update) => set({ availableUpdate: update }),
 
   isLoading: false,
   setLoading: (loading) => set({ isLoading: loading }),

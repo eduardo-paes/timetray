@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod jira;
+#[cfg(target_os = "linux")]
+mod rpm_update;
 
 use tauri::{tray::TrayIconBuilder, Manager, WindowEvent};
 
@@ -13,7 +15,11 @@ fn main() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(rpm_update::DownloadedRpm::default());
+
+    let app = builder
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
@@ -25,6 +31,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![]),
@@ -33,7 +40,11 @@ fn main() {
             jira::jira_account,
             jira::jira_connect,
             jira::jira_disconnect,
-            jira::jira_request
+            jira::jira_request,
+            #[cfg(target_os = "linux")]
+            rpm_update::rpm_update_download,
+            #[cfg(target_os = "linux")]
+            rpm_update::rpm_update_install
         ])
         .setup(|app| {
             TrayIconBuilder::with_id("timetray-main")

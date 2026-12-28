@@ -6,6 +6,8 @@ import { SessionService } from '../../application/services/SessionService'
 import { TimesheetService } from '../../application/services/TimesheetService'
 import { BalanceService } from '../../application/services/BalanceService'
 import { WorklogRepository } from '../../infrastructure/persistence/WorklogRepository'
+import { UpdateService } from '../../application/services/UpdateService'
+import { AppUpdater } from '../../infrastructure/updater/AppUpdater'
 import { ExchangeRateClient } from '../../infrastructure/rates/ExchangeRateClient'
 import { SettingsRepository } from '../../infrastructure/persistence/SettingsRepository'
 import { JiraClient, tauriTransport } from '../../infrastructure/jira/JiraClient'
@@ -16,6 +18,7 @@ export interface AppServices {
   sessionService: SessionService
   timesheetService: TimesheetService
   balanceService: BalanceService
+  updateService: UpdateService
   jiraClient: JiraClient
 }
 
@@ -33,6 +36,8 @@ export async function initializeApp(): Promise<AppServices> {
   const settingsRepo = new SettingsRepository(db)
   const balanceService = new BalanceService(settingsRepo, new ExchangeRateClient())
 
+  const updateService = new UpdateService(new AppUpdater(), settingsRepo)
+
   const jiraClient = new JiraClient(tauriTransport)
   const timesheetService = new TimesheetService(
     sessionRepo,
@@ -41,12 +46,20 @@ export async function initializeApp(): Promise<AppServices> {
     jiraClient,
   )
 
-  const recovered = await sessionService.recoverCrashedSessions(appStartTime)
+  const isUpdateRestart = await updateService.takeUpdateRestart()
+  const recovered = isUpdateRestart ? 0 : await sessionService.recoverCrashedSessions(appStartTime)
   if (recovered > 0) {
     console.warn(`[TimeTray] Crash recovery: closed ${recovered} unclosed session(s)`)
   }
 
   await taskService.seedIfEmpty()
 
-  return { taskService, sessionService, timesheetService, balanceService, jiraClient }
+  return {
+    taskService,
+    sessionService,
+    timesheetService,
+    balanceService,
+    updateService,
+    jiraClient,
+  }
 }

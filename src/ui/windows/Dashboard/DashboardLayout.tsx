@@ -10,6 +10,8 @@ import { useServices } from '../../../app/providers/AppProvider'
 import { SidebarLeft, View } from './SidebarLeft'
 import { SidebarRight } from './SidebarRight'
 import { TaskForm } from '../../components/TaskForm/TaskForm'
+import { UpdateDialog } from '../../components/Update/UpdateDialog'
+import { useUpdateCheck } from '../../hooks/useUpdateCheck'
 import { useTimer } from '../../hooks/useTimer'
 import { formatDuration, todayString } from '../../../shared/utils'
 import { Task } from '../../../domain/task/Task'
@@ -23,6 +25,8 @@ export function DashboardLayout() {
   const store = useAppStore()
   const { taskService, sessionService } = useServices()
   const elapsed = useTimer()
+  useUpdateCheck()
+  const [isUpdateOpen, setIsUpdateOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
   const [view, setView] = useState<View>('home')
 
@@ -199,6 +203,8 @@ export function DashboardLayout() {
           onNewTask={() => setEditingTask('new')}
           view={view}
           onNavigate={handleNavigate}
+          updateVersion={store.availableUpdate?.version ?? null}
+          onShowUpdate={() => setIsUpdateOpen(true)}
         />
       </aside>
 
@@ -213,7 +219,11 @@ export function DashboardLayout() {
         />
       )}
       {view === 'settings' && (
-        <SettingsPanel onClose={() => setView('home')} onSessionsChanged={refreshSessions} />
+        <SettingsPanel
+          onClose={() => setView('home')}
+          onSessionsChanged={refreshSessions}
+          onShowUpdate={() => setIsUpdateOpen(true)}
+        />
       )}
       {view === 'timesheet' && (
         <TimesheetPanel
@@ -321,6 +331,10 @@ export function DashboardLayout() {
             />
           </aside>
         </>
+      )}
+
+      {isUpdateOpen && store.availableUpdate && (
+        <UpdateDialog update={store.availableUpdate} onClose={() => setIsUpdateOpen(false)} />
       )}
 
       {/* Task form modal */}

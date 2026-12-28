@@ -1,4 +1,13 @@
-import { ChartColumn, House, LayoutDashboard, Plus, Send, Settings, Wallet } from 'lucide-react'
+import {
+  ChartColumn,
+  Download,
+  House,
+  LayoutDashboard,
+  Plus,
+  Send,
+  Settings,
+  Wallet,
+} from 'lucide-react'
 import { Calendar } from '../../components/Calendar/Calendar'
 import { TaskList } from '../../components/TaskList/TaskList'
 import { Task } from '../../../domain/task/Task'
@@ -31,6 +40,8 @@ interface Props {
   onDeleteTask: (task: Task) => void
   onNewTask: () => void
   onNavigate: (view: View) => void
+  updateVersion: string | null
+  onShowUpdate: () => void
 }
 
 export function SidebarLeft(props: Props) {
@@ -73,6 +84,15 @@ export function SidebarLeft(props: Props) {
       </div>
 
       <div className="flex-shrink-0 pt-2 border-t border-obs-500/40">
+        {props.updateVersion && (
+          <button
+            onClick={props.onShowUpdate}
+            className="w-full flex items-center gap-2 px-3 py-1.5 mb-1 rounded-[10px] border border-copper/40 bg-copper/10 text-copper-bright hover:bg-copper/20 transition-colors"
+          >
+            <Download size={14} />
+            <span className="text-xs">Update to {props.updateVersion}</span>
+          </button>
+        )}
         {NAV_ITEMS.map(({ view, label, Icon }) => (
           <button
             key={view}

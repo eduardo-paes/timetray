@@ -66,13 +66,17 @@ worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 
 `domain/balance/` turns paid sessions into earnings. `BalanceService` keeps the hourly rate, currencies, conversion rate and paid tasks as JSON under `balanceSettings` in the `settings` table. With `isAutoRate`, `ExchangeRateClient` fetches the daily rate from open.er-api.com, whose license requires the `RateSource` link wherever the rate is shown; offline, the last saved rate stays. Rates are not versioned: changing one recalculates past periods too.
 
+## Updates
+
+`UpdateService` checks `latest.json` in the newest GitHub release on start and once a day; the user decides when to install. On Linux, `rpm_update.rs` installs the RPM instead of the plugin, because rpm 6 refuses packages without a GPG signature. CI builds with `src-tauri/tauri.release.conf.json`, which signs the bundles with the `TAURI_SIGNING_PRIVATE_KEY` secret, and `scripts/latest-json.mjs` writes the manifest. The public key in `tauri.conf.json` must never change: installed apps only accept updates signed with its pair. An update restart is not a crash, so `takeUpdateRestart()` skips crash recovery and the running session goes on.
+
 ## Jira
 
 `domain/timesheet/` turns sessions into worklogs, `TimesheetService` sends them, `JiraClient` talks to the REST API through the `jira_request` command. The API token stays in Rust (`jira.rs`, system credential store) and is never returned to the webview. Jira is the source of truth: always read a ticket's worklogs before writing, and match sent rows through the `worklogs` table. Design: `docs/superpowers/specs/2026-12-21-jira-worklogs-design.md`.
 
 ## Rust Side
 
-`src-tauri/src/main.rs` is intentionally minimal: single-instance plugin, SQL plugin init, tray icon builder, and the `CloseRequested` intercept. `jira.rs` holds the Jira credentials and HTTP proxy. All business logic lives in TypeScript.
+`src-tauri/src/main.rs` is intentionally minimal: single-instance plugin, SQL plugin init, tray icon builder, and the `CloseRequested` intercept. `jira.rs` holds the Jira credentials and HTTP proxy, and `rpm_update.rs` installs updates on Linux. All business logic lives in TypeScript.
 
 ## Platforms
 

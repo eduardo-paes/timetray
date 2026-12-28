@@ -68,6 +68,12 @@
     "homepage": "https://github.com/eduardo-paes/timetray"
   },
   "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZEQ0U4QjkwNkVBMUNGRTEKUldUaHo2RnVrSXZPL1pZaitXN2M0RWhDYXU2a09VVlNFeGZpM0FNclRpb0dzenNTNm9oUUpQMHQK",
+      "endpoints": [
+        "https://github.com/eduardo-paes/timetray/releases/latest/download/latest.json"
+      ]
+    },
     "sql": {
       "preload": [
         "sqlite:timetray.db"
