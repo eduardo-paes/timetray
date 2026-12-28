@@ -12,6 +12,11 @@ export interface BalanceSettings {
   targetCurrency: string
   /** How much of the target currency one unit of the source currency buys. */
   conversionRate: number
+  /** Keep the conversion rate up to date from the web. */
+  isAutoRate: boolean
+  /** Epoch milliseconds; 0 for a rate the user typed. */
+  rateUpdatedAt: number
+  rateNextUpdateAt: number
   paidTasks: Record<string, boolean>
 }
 
@@ -21,6 +26,9 @@ export function parseBalanceSettings(json: string | undefined, tasks: Task[]): B
     sourceCurrency: 'USD',
     targetCurrency: 'USD',
     conversionRate: 1,
+    isAutoRate: true,
+    rateUpdatedAt: 0,
+    rateNextUpdateAt: 0,
     paidTasks: Object.fromEntries(
       tasks.map((t) => [t.id, t.name.trim().toLowerCase() !== 'break']),
     ),

@@ -13,7 +13,7 @@ Zero-friction time tracker for software engineers. Lives in the system tray - on
 - **Automatic crash recovery** - open sessions are closed cleanly on next startup
 - **Log to Jira** (optional) - review the day in an editable table and send it as worklogs
 - **Monthly report** (optional) - hours logged in Jira per day and ticket, with CSV export
-- **Offline by default** - SQLite, no telemetry; only the Jira features use the network
+- **Offline by default** - SQLite, no telemetry; only the Jira features and the daily exchange rate use the network
 
 ## Installation
 

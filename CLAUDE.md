@@ -64,7 +64,7 @@ worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 
 ## Balance
 
-`domain/balance/` turns paid sessions into earnings. `BalanceService` keeps the hourly rate, currencies, conversion rate and paid tasks as JSON under `balanceSettings` in the `settings` table. Rates are not versioned: changing one recalculates past periods too.
+`domain/balance/` turns paid sessions into earnings. `BalanceService` keeps the hourly rate, currencies, conversion rate and paid tasks as JSON under `balanceSettings` in the `settings` table. With `isAutoRate`, `ExchangeRateClient` fetches the daily rate from open.er-api.com, whose license requires the `RateSource` link wherever the rate is shown; offline, the last saved rate stays. Rates are not versioned: changing one recalculates past periods too.
 
 ## Jira
 

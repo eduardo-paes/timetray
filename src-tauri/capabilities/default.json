@@ -24,6 +24,10 @@
     "process:allow-exit",
     "dialog:allow-save",
     { "identifier": "fs:allow-write-text-file", "allow": [{ "path": "**" }] },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://www.exchangerate-api.com" }]
+    },
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled"

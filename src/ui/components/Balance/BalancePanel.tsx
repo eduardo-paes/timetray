@@ -19,6 +19,8 @@ import { formatDay } from '../Dashboard/formatDay'
 import { PanelHeader } from '../Jira/PanelHeader'
 import { inputCls } from '../Settings/fieldStyles'
 import { BalanceChart, ChartMode } from './BalanceChart'
+import { RateSource } from './RateSource'
+import { RefreshRateButton } from './RefreshRateButton'
 
 const PERIODS: Array<{ kind: PeriodKind; label: string }> = [
   { kind: 'week', label: 'Week' },
@@ -74,12 +76,21 @@ export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
   })
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [rateVersion, setRateVersion] = useState(0)
   // Re-renders every second while a session runs, so the balance grows live
   useTimer()
 
   const { kind, range } = period
   const isValid = range.from !== '' && range.to !== '' && range.from <= range.to
   const isCurrent = range.from <= today && today <= range.to
+
+  // Runs beside the load below, so a slow network never holds back the saved balance
+  useEffect(() => {
+    balanceService
+      .refreshRate(tasks)
+      .then((hasChanged) => hasChanged && setRateVersion((n) => n + 1))
+      .catch((e) => console.warn('[TimeTray] Exchange rate refresh failed:', e))
+  }, [balanceService, tasks])
 
   useEffect(() => {
     if (!isValid) return
@@ -98,7 +109,11 @@ export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
     return () => {
       isStale = true
     }
-  }, [balanceService, sessionService, tasks, kind, range, isValid, activeSessionId])
+  }, [balanceService, sessionService, tasks, kind, range, isValid, activeSessionId, rateVersion])
+
+  async function refreshRate() {
+    if (await balanceService.refreshRate(tasks, true)) setRateVersion((n) => n + 1)
+  }
 
   function selectKind(next: PeriodKind) {
     if (next === 'custom') return setPeriod({ kind: next, range })
@@ -173,6 +188,7 @@ export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
               {...data}
               today={today}
               onOpenBucket={openBucket}
+              onRefreshRate={refreshRate}
               onOpenDay={onOpenDay}
               onOpenSettings={onOpenSettings}
             />
@@ -186,6 +202,7 @@ export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
 interface ContentProps extends Loaded {
   today: string
   onOpenBucket: (bucket: Bucket) => void
+  onRefreshRate: () => Promise<void>
   onOpenDay: (date: string) => void
   onOpenSettings: () => void
 }
@@ -234,7 +251,9 @@ function Content(props: ContentProps) {
               {isConverted && (
                 <>
                   <span className="text-steel-secondary">{sourceMoney(paid.totalSeconds)}</span>
-                  {` · 1 ${settings.sourceCurrency} = ${settings.conversionRate} ${settings.targetCurrency} · `}
+                  {` · 1 ${settings.sourceCurrency} = ${Number(settings.conversionRate.toPrecision(5))} ${settings.targetCurrency} `}
+                  <RefreshRateButton onRefresh={props.onRefreshRate} />
+                  {' · '}
                 </>
               )}
               {sourceMoney(3600)} per hour ·{' '}
@@ -242,10 +261,16 @@ function Content(props: ContentProps) {
                 Change
               </button>
             </div>
+            {isConverted && settings.rateUpdatedAt > 0 && (
+              <div className="mt-1 text-[10px] text-steel-muted">
+                Rate of {formatDay(new Date(settings.rateUpdatedAt).toISOString().slice(0, 10))} ·{' '}
+                <RateSource />
+              </div>
+            )}
           </div>
           {forecastSeconds !== null && (
             <div
-              className="w-60"
+              className="w-48"
               title="Assumes you work every weekday left at your average so far"
             >
               <div className="flex items-center gap-1.5 text-xs text-steel-secondary mb-1">

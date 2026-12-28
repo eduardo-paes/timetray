@@ -6,6 +6,7 @@ import { SessionService } from '../../application/services/SessionService'
 import { TimesheetService } from '../../application/services/TimesheetService'
 import { BalanceService } from '../../application/services/BalanceService'
 import { WorklogRepository } from '../../infrastructure/persistence/WorklogRepository'
+import { ExchangeRateClient } from '../../infrastructure/rates/ExchangeRateClient'
 import { SettingsRepository } from '../../infrastructure/persistence/SettingsRepository'
 import { JiraClient, tauriTransport } from '../../infrastructure/jira/JiraClient'
 import { nowIso } from '../../shared/utils'
@@ -30,7 +31,7 @@ export async function initializeApp(): Promise<AppServices> {
   const sessionService = new SessionService(sessionRepo)
 
   const settingsRepo = new SettingsRepository(db)
-  const balanceService = new BalanceService(settingsRepo)
+  const balanceService = new BalanceService(settingsRepo, new ExchangeRateClient())
 
   const jiraClient = new JiraClient(tauriTransport)
   const timesheetService = new TimesheetService(
