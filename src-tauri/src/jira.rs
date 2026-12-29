@@ -84,6 +84,7 @@ async fn send(
         "GET" => Method::GET,
         "POST" => Method::POST,
         "PUT" => Method::PUT,
+        "DELETE" => Method::DELETE,
         _ => return Err(format!("Unsupported method {method}")),
     };
     let client = Client::builder()

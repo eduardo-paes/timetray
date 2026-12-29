@@ -140,7 +140,7 @@ export class JiraClient {
     const endMs = Date.parse(localDayBounds(to).end)
     const found: JiraWorklog[] = []
 
-    for (let startAt = 0; ; ) {
+    for (let startAt = 0; ;) {
       const query = new URLSearchParams({
         startedAfter: String(startMs - 1),
         startedBefore: String(endMs + 1),
@@ -182,6 +182,27 @@ export class JiraClient {
       `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog/${encodeURIComponent(id)}`,
       { ...this.toPayload(input), comment: textToAdf(input.comment ?? '') },
     )
+  }
+
+  async deleteWorklog(issueKey: string, id: string): Promise<void> {
+    await this.request(
+      'DELETE',
+      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog/${encodeURIComponent(id)}`,
+    )
+  }
+
+  /** Null when the ticket does not exist or the user cannot see it. */
+  async getIssueSummary(issueKey: string): Promise<string | null> {
+    try {
+      const issue = await this.request<{ fields: { summary: string } }>(
+        'GET',
+        `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=summary`,
+      )
+      return issue.fields.summary
+    } catch (e) {
+      if (e instanceof JiraError && e.status === 404) return null
+      throw e
+    }
   }
 
   /** Everything the user logged between two local dates, oldest first. */
@@ -238,7 +259,8 @@ export class JiraClient {
       if (response.status < 200 || response.status >= 300) {
         throw new JiraError(errorMessage(response.status, response.body), response.status)
       }
-      return JSON.parse(response.body) as T
+      // A deleted worklog answers 204 with no body
+      return (response.body ? JSON.parse(response.body) : undefined) as T
     }
   }
 }

@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SettingsPanel } from '../../components/Settings/SettingsPanel'
-import { TimesheetPanel } from '../../components/Jira/TimesheetPanel'
-import { DashboardPanel } from '../../components/Dashboard/DashboardPanel'
+import { TimesheetKind, TimesheetPanel } from '../../components/Timesheet/TimesheetPanel'
 import { BalancePanel } from '../../components/Balance/BalancePanel'
-import { ReportPanel } from '../../components/Jira/ReportPanel'
 import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
 import { SidebarLeft, View } from './SidebarLeft'
@@ -29,6 +27,7 @@ export function DashboardLayout() {
   const [isUpdateOpen, setIsUpdateOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
   const [view, setView] = useState<View>('home')
+  const [timesheetKind, setTimesheetKind] = useState<TimesheetKind>('week')
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
 
   const dayLoadSeq = useRef(0)
@@ -162,10 +161,14 @@ export function DashboardLayout() {
     setView(next)
   }
 
-  function openDay(date: string) {
+  function selectDate(date: string) {
     const [year, month] = date.split('-').map(Number)
     store.setSelectedDate(date)
     store.setViewedMonth(year, month)
+  }
+
+  function openDay(date: string) {
+    selectDate(date)
     setView('home')
   }
 
@@ -191,9 +194,7 @@ export function DashboardLayout() {
           selectedDate={store.selectedDate}
           viewedMonth={store.viewedMonth}
           calendarDays={store.calendarDays}
-          onSelectDate={
-            view === 'dashboard' || view === 'balance' ? openDay : store.setSelectedDate
-          }
+          onSelectDate={view === 'balance' ? openDay : store.setSelectedDate}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
           onSwitchTask={handleSwitchTask}
@@ -208,9 +209,6 @@ export function DashboardLayout() {
         />
       </aside>
 
-      {view === 'dashboard' && (
-        <DashboardPanel onOpenDay={openDay} onClose={() => setView('home')} />
-      )}
       {view === 'balance' && (
         <BalancePanel
           onOpenDay={openDay}
@@ -227,16 +225,11 @@ export function DashboardLayout() {
       )}
       {view === 'timesheet' && (
         <TimesheetPanel
-          key={store.selectedDate}
+          kind={timesheetKind}
           date={store.selectedDate}
-          onSelectDate={store.setSelectedDate}
-          onOpenSettings={() => setView('settings')}
-          onClose={() => setView('home')}
-        />
-      )}
-      {view === 'report' && (
-        <ReportPanel
-          initialMonth={store.viewedMonth}
+          onChangeKind={setTimesheetKind}
+          onSelectDate={selectDate}
+          onOpenSessions={openDay}
           onOpenSettings={() => setView('settings')}
           onClose={() => setView('home')}
         />

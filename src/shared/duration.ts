@@ -18,3 +18,20 @@ export function parseHours(text: string): number | null {
   }
   return minutes > 0 ? minutes * 60 : null
 }
+
+/** Fits narrow table cells: "1h30", "45m". */
+export function formatCompact(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m}m`
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`
+}
+
+/** Like parseHours, but a bare number means hours, as in most timesheets, and empty means zero. */
+export function parseTimeInput(text: string): number | null {
+  const input = text.trim().replace(',', '.')
+  if (input === '') return 0
+  if (/^\d*\.?\d+$/.test(input)) return Math.round(Number(input) * 60) * 60
+  return parseHours(input)
+}

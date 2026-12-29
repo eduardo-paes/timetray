@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { LoggedElsewhereError, TimesheetService } from './TimesheetService'
-import { SentWorklog } from '../../infrastructure/persistence/WorklogRepository'
+import { ChangedInJiraError, TimesheetService } from './TimesheetService'
 import { JiraWorklog, WorklogInput } from '../../infrastructure/jira/JiraClient'
 import { WorkSession } from '../../domain/session/WorkSession'
 import { Task } from '../../domain/task/Task'
+import { Worklog, WorklogLink, buildGrid } from '../../domain/timesheet/Grid'
+import { isoToLocalDate } from '../../shared/utils'
 
 const DATE = '2026-12-17'
+const RANGE = { from: DATE, to: DATE }
 const tasks = [{ id: 't', name: 'Jira Ticket' } as Task]
 
 let sessions: WorkSession[]
-let links: SentWorklog[]
+let links: WorklogLink[]
 let inJira: JiraWorklog[]
-let isJiraDown: boolean
 let service: TimesheetService
 
 function session(minutes: number, description: string): WorkSession {
@@ -27,112 +28,135 @@ function session(minutes: number, description: string): WorkSession {
   }
 }
 
-async function load() {
-  return (await service.loadDay(DATE, tasks, true)).rows
+function logged(id: string, minutes: number, hour = 12): JiraWorklog {
+  const startedAt = new Date(`${DATE}T${String(hour).padStart(2, '0')}:00:00`).toISOString()
+  return { id, issueKey: 'PROJ-1', startedAt, seconds: minutes * 60, comment: null }
+}
+
+const asWorklogs = (list: JiraWorklog[]): Worklog[] =>
+  list.map((w) => ({ ...w, date: isoToLocalDate(w.startedAt) }))
+
+async function cell() {
+  const data = await service.load(RANGE, tasks, true)
+  const grid = buildGrid([DATE], data.worklogs, data.suggestions, data.links, data.summaries)
+  return grid.rows.find((r) => r.key === 'PROJ-1')!.cells[DATE]
 }
 
 beforeEach(() => {
   sessions = [session(60, 'PROJ-1')]
   links = []
   inJira = []
-  isJiraDown = false
   let nextId = 1
   service = new TimesheetService(
-    { findByDate: async () => sessions },
+    { findByDateRange: async () => sessions },
     {
       findByDate: async () => links,
+      findByRange: async () => links,
       save: async (w) => {
-        links = [...links.filter((l) => l.source !== w.source), w]
+        links = [...links.filter((l) => l.source !== w.source && l.worklogId !== w.worklogId), w]
       },
     },
     { get: async () => JSON.stringify({ ticketProjects: ['PROJ'] }), set: async () => {} },
     {
-      getMyWorklogs: async (key) => {
-        if (isJiraDown) throw new Error('offline')
-        return inJira.filter((w) => w.issueKey === key)
-      },
+      getMyWorklogs: async (key) => inJira.filter((w) => w.issueKey === key).map((w) => ({ ...w })),
+      getReport: async () => inJira.map((w) => ({ ...w, date: DATE, summary: 'Login' })),
+      getIssueSummary: async (key) => (key === 'PROJ-1' ? 'Login' : null),
       addWorklog: async (issueKey: string, input: WorklogInput) => {
         const id = String(nextId++)
         inJira.push({ id, issueKey, ...input })
         return id
       },
       updateWorklog: async (_key: string, id: string, input: WorklogInput) => {
-        Object.assign(inJira.find((w) => w.id === id)!, input)
+        Object.assign(
+          inJira.find((w) => w.id === id)!,
+          input,
+        )
+      },
+      deleteWorklog: async (_key: string, id: string) => {
+        inJira = inJira.filter((w) => w.id !== id)
       },
     },
   )
 })
 
 describe('TimesheetService', () => {
-  it('recognises a sent row and keeps the time edited by hand', async () => {
-    const [row] = await load()
-    await service.submit(DATE, { ...row, seconds: 5400, comment: 'pairing' }, false)
-
-    const rows = await load()
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ worklogId: '1', seconds: 5400, comment: 'pairing' })
-    expect(rows[0].isOutdated).toBe(false)
+  it('names tickets that only exist in tracked time', async () => {
+    const data = await service.load(RANGE, tasks, true)
+    expect(data.summaries).toEqual({ 'PROJ-1': 'Login' })
   })
 
-  it('updates instead of adding when the day is sent again', async () => {
-    await service.submit(DATE, (await load())[0], false)
+  it('stops offering tracked time once it is sent, even with another value', async () => {
+    const before = await cell()
+    await service.setCell('PROJ-1', DATE, before.worklogs, 5400, before.pending)
+
+    expect(inJira).toMatchObject([{ seconds: 5400, startedAt: before.pending!.startedAt }])
+    const after = await cell()
+    expect(after).toMatchObject({ seconds: 5400, pending: null, outdated: null })
+  })
+
+  it('offers the new value when the tracked time changes after sending', async () => {
+    const first = await cell()
+    await service.setCell('PROJ-1', DATE, [], 3600, first.pending)
     sessions = [session(120, 'PROJ-1')]
 
-    const [row] = await load()
-    expect(row.isOutdated).toBe(true)
-    await service.submit(DATE, { ...row, seconds: row.suggestedSeconds }, false)
-    expect(inJira.map((w) => w.seconds)).toEqual([7200])
-  })
-
-  it('does not duplicate a sent row that was loaded while Jira was unreachable', async () => {
-    await service.submit(DATE, (await load())[0], false)
-    isJiraDown = true
-    const [row] = await load()
-    expect(row).toMatchObject({ worklogId: null, error: 'offline' })
-
-    isJiraDown = false
-    await service.submit(DATE, row, false)
-    expect(inJira).toHaveLength(1)
-    await expect(service.submit(DATE, { ...row, issueKey: 'PROJ-2' }, false)).rejects.toThrow(
+    const { outdated, worklogs } = await cell()
+    expect(outdated?.suggestion.seconds).toBe(7200)
+    await service.updateWorklog(
       'PROJ-1',
+      DATE,
+      worklogs,
+      outdated!.worklog.id,
+      { ...outdated!.worklog, seconds: 7200 },
+      outdated!.suggestion,
     )
+    expect(inJira.map((w) => w.seconds)).toEqual([7200])
+    expect((await cell()).outdated).toBeNull()
+  })
+
+  it('refuses to write over a change made in Jira since loading', async () => {
+    const before = await cell()
+    inJira.push(logged('x', 15))
+
+    const error = await service
+      .setCell('PROJ-1', DATE, before.worklogs, 3600, before.pending)
+      .catch((e) => e)
+    expect(error).toBeInstanceOf(ChangedInJiraError)
+    expect((error as ChangedInJiraError).update.worklogs.map((w) => w.id)).toEqual(['x'])
     expect(inJira).toHaveLength(1)
   })
 
-  it('refuses to add to time logged elsewhere until told to', async () => {
-    inJira = [
-      {
-        id: 'x',
-        issueKey: 'PROJ-1',
-        startedAt: `${DATE}T12:00:00.000Z`,
-        seconds: 900,
-        comment: null,
-      },
-    ]
-    const [row] = await load()
-    expect(row.loggedElsewhere).toBe(900)
-    await expect(service.submit(DATE, row, false)).rejects.toBeInstanceOf(LoggedElsewhereError)
-    await service.submit(DATE, row, true)
-    expect(inJira).toHaveLength(2)
+  it('changes the latest worklog when the day has several', async () => {
+    inJira = [logged('a', 60, 9), logged('b', 30, 14)]
+    await service.setCell('PROJ-1', DATE, asWorklogs(inJira), 7200, null)
+    expect(inJira.map((w) => w.seconds / 60)).toEqual([60, 60])
+
+    await expect(service.setCell('PROJ-1', DATE, asWorklogs(inJira), 1800, null)).rejects.toThrow(
+      'one by one',
+    )
   })
 
-  it('keeps a row sent to another ticket on that ticket', async () => {
-    const [row] = await load()
-    await service.submit(DATE, { ...row, issueKey: 'PROJ-9' }, false)
-    expect((await load()).map((r) => [r.issueKey, r.worklogId])).toEqual([['PROJ-9', '1']])
+  it('puts deleted worklogs back, still linked to their tracked time', async () => {
+    const before = await cell()
+    await service.setCell('PROJ-1', DATE, [], 3600, before.pending)
+    const sent = await cell()
+
+    const { removed } = await service.deleteWorklogs(
+      'PROJ-1',
+      DATE,
+      sent.worklogs,
+      sent.worklogs.map((w) => w.id),
+    )
+    expect(inJira).toEqual([])
+    expect((await cell()).pending).not.toBeNull()
+
+    await service.restore(removed)
+    expect(inJira.map((w) => w.seconds)).toEqual([3600])
+    expect((await cell()).pending).toBeNull()
   })
 
-  it('offers the row again when its worklog was deleted in Jira', async () => {
-    await service.submit(DATE, (await load())[0], false)
-    inJira = []
-    const [row] = await load()
-    expect(row).toMatchObject({ issueKey: 'PROJ-1', worklogId: null })
-    await service.submit(DATE, row, false)
-    expect(links).toHaveLength(1)
-  })
-
-  it('still shows a manually added row after reloading', async () => {
-    await service.submit(DATE, { ...service.newRow(DATE), issueKey: 'PROJ-7' }, false)
-    expect((await load()).map((r) => r.issueKey)).toEqual(['PROJ-1', 'PROJ-7'])
+  it('reads only tracked time while Jira is not connected', async () => {
+    const data = await service.load(RANGE, tasks, false)
+    expect(data).toMatchObject({ isConnected: false, worklogs: [], summaries: {} })
+    expect(data.suggestions).toHaveLength(1)
   })
 })

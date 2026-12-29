@@ -72,7 +72,7 @@ worklogs (worklog_id, date, source, issue_key, suggested_seconds)
 
 ## Jira
 
-`domain/timesheet/` turns sessions into worklogs, `TimesheetService` sends them, `JiraClient` talks to the REST API through the `jira_request` command. The API token stays in Rust (`jira.rs`, system credential store) and is never returned to the webview. Jira is the source of truth: always read a ticket's worklogs before writing, and match sent rows through the `worklogs` table. Design: `docs/superpowers/specs/2026-12-21-jira-worklogs-design.md`.
+The Timesheet page (`ui/components/Timesheet/`) is one table of tickets by days (Day, Week or Month), read from Jira with `JiraClient.getReport`; a cell is saved to Jira as soon as it is left. `domain/timesheet/Grid.ts` builds the table and turns sessions into suggestions, shown faded until sent; `TimesheetService` writes them, `JiraClient` talks to the REST API through the `jira_request` command. The API token stays in Rust (`jira.rs`, system credential store) and is never returned to the webview. Jira is the source of truth: every write first reads the ticket's worklogs for that day and refuses if they changed since the table loaded (`ChangedInJiraError`). Sent tracked time is matched through the `worklogs` table, whose `source` (`ticket:KEY`, `task:label`) must stay stable. Emptying a cell deletes its worklogs, with an undo. Design: `docs/superpowers/specs/2026-12-29-timesheet-design.md`.
 
 ## Rust Side
 

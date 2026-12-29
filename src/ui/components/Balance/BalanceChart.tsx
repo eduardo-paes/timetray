@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Balance, BalanceSettings, Bucket, toTarget } from '../../../domain/balance/Balance'
 import { formatHours } from '../../../shared/duration'
 import { formatMoney, formatMoneyShort } from '../../../shared/money'
-import { formatDay } from '../Dashboard/formatDay'
+import { formatDay } from '../../../shared/utils'
 
 const MAX_LABELS = 10
 

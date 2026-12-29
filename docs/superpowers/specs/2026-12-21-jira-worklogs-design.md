@@ -1,6 +1,6 @@
 # Jira worklogs and monthly report
 
-**Status:** approved 2026-12-21
+**Status:** approved 2026-12-21. The daily timesheet and monthly report were replaced by `2026-12-29-timesheet-design.md`.
 
 ## Why
 

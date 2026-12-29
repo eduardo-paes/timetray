@@ -67,4 +67,15 @@ describe('JiraClient', () => {
     await expect(new JiraClient(failing, wait).addWorklog('PROJ-1', input)).rejects.toThrow('500')
     expect(failing).toHaveBeenCalledTimes(1)
   })
+
+  it('deletes a worklog, which Jira answers with no body', async () => {
+    const transport = vi.fn(async () => ({ status: 204, body: '', retryAfter: null }))
+    await new JiraClient(transport, async () => {}).deleteWorklog('PROJ-1', '7')
+    expect(transport).toHaveBeenCalledWith('DELETE', '/rest/api/3/issue/PROJ-1/worklog/7', null)
+  })
+
+  it('answers null for a ticket that does not exist', async () => {
+    const missing = vi.fn(async () => ({ status: 404, body: '', retryAfter: null }))
+    expect(await new JiraClient(missing, async () => {}).getIssueSummary('PROJ-9')).toBeNull()
+  })
 })

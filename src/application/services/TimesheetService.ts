@@ -1,55 +1,93 @@
 import { SessionRepository } from '../../infrastructure/persistence/SessionRepository'
-import { SentWorklog, WorklogRepository } from '../../infrastructure/persistence/WorklogRepository'
+import { WorklogRepository } from '../../infrastructure/persistence/WorklogRepository'
 import { SettingsRepository } from '../../infrastructure/persistence/SettingsRepository'
-import { JiraClient, JiraWorklog, mapConcurrently } from '../../infrastructure/jira/JiraClient'
+import {
+  JiraClient,
+  JiraWorklog,
+  WorklogInput,
+  mapConcurrently,
+} from '../../infrastructure/jira/JiraClient'
 import { Task } from '../../domain/task/Task'
-import { TimesheetRules, buildTimesheet, parseRules } from '../../domain/timesheet/Timesheet'
+import { WorkSession } from '../../domain/session/WorkSession'
+import { DateRange } from '../../domain/balance/Period'
+import { TimesheetRules, parseRules } from '../../domain/timesheet/Timesheet'
 import { ReportIdentity } from '../../domain/timesheet/Report'
-import { generateId } from '../../shared/utils'
+import { Suggestion, Worklog, WorklogLink, buildSuggestions } from '../../domain/timesheet/Grid'
+import { isoToLocalDate } from '../../shared/utils'
 
 const RULES_KEY = 'jiraRules'
 const PERSON_KEY = 'reportPerson'
 const PROJECT_KEY = 'reportProject'
+const MIN_WORKLOG_SECONDS = 60
 
-export interface TimesheetRow {
-  /** Where the row came from; stable across reloads, so a sent row is recognised again. */
-  source: string
-  /** Task name of time that still needs a ticket. */
-  label: string | null
-  issueKey: string
-  startedAt: string
-  seconds: number
-  comment: string | null
-  suggestedSeconds: number
-  worklogId: string | null
-  /** The tracked time changed after the row was sent. */
-  isOutdated: boolean
-  /** Time on this ticket and day that TimeTray did not send. */
-  loggedElsewhere: number
-  error: string | null
-}
-
-export interface TimesheetDay {
-  rows: TimesheetRow[]
+export interface TrackedTime {
+  sessions: WorkSession[]
+  suggestions: Suggestion[]
+  links: WorklogLink[]
   hasRunning: boolean
 }
 
-export class LoggedElsewhereError extends Error {
-  constructor(readonly seconds: number) {
-    super('Already logged in Jira outside TimeTray')
+export interface TimesheetData extends TrackedTime {
+  isConnected: boolean
+  worklogs: Worklog[]
+  summaries: Record<string, string>
+}
+
+/** The worklogs of one ticket and day as Jira has them now. */
+export interface CellUpdate {
+  issueKey: string
+  date: string
+  worklogs: Worklog[]
+  links: WorklogLink[]
+}
+
+/** What a deletion took away, to put it back. */
+export interface Removed {
+  issueKey: string
+  date: string
+  worklogs: Worklog[]
+  links: WorklogLink[]
+}
+
+export class ChangedInJiraError extends Error {
+  constructor(readonly update: CellUpdate) {
+    super('Changed in Jira since it was loaded. Check the new value and try again.')
   }
 }
 
-function sumSeconds(worklogs: JiraWorklog[]): number {
-  return worklogs.reduce((sum, w) => sum + w.seconds, 0)
+function toWorklog({ id, issueKey, startedAt, seconds, comment }: JiraWorklog): Worklog {
+  return { id, issueKey, date: isoToLocalDate(startedAt), startedAt, seconds, comment }
+}
+
+function fingerprint(worklogs: JiraWorklog[]): string {
+  return worklogs
+    .map((w) => [w.id, w.seconds, w.startedAt, w.comment ?? ''].join('\u0000'))
+    .sort()
+    .join('\u0001')
+}
+
+function inputOf(w: JiraWorklog): WorklogInput {
+  return { startedAt: w.startedAt, seconds: w.seconds, comment: w.comment }
+}
+
+export function defaultStart(date: string): string {
+  return new Date(`${date}T09:00:00`).toISOString()
 }
 
 export class TimesheetService {
   constructor(
-    private sessionRepo: Pick<SessionRepository, 'findByDate'>,
-    private worklogRepo: Pick<WorklogRepository, 'findByDate' | 'save'>,
+    private sessionRepo: Pick<SessionRepository, 'findByDateRange'>,
+    private worklogRepo: Pick<WorklogRepository, 'findByDate' | 'findByRange' | 'save'>,
     private settingsRepo: Pick<SettingsRepository, 'get' | 'set'>,
-    private jira: Pick<JiraClient, 'getMyWorklogs' | 'addWorklog' | 'updateWorklog'>,
+    private jira: Pick<
+      JiraClient,
+      | 'getMyWorklogs'
+      | 'getReport'
+      | 'getIssueSummary'
+      | 'addWorklog'
+      | 'updateWorklog'
+      | 'deleteWorklog'
+    >,
   ) {}
 
   async getRules(tasks: Task[]): Promise<TimesheetRules> {
@@ -73,145 +111,165 @@ export class TimesheetService {
     await this.settingsRepo.set(PROJECT_KEY, project.trim())
   }
 
-  newRow(date: string): TimesheetRow {
-    return {
-      source: `manual:${generateId()}`,
-      label: null,
-      issueKey: '',
-      startedAt: new Date(`${date}T09:00:00`).toISOString(),
-      seconds: 15 * 60,
-      comment: null,
-      suggestedSeconds: 0,
-      worklogId: null,
-      isOutdated: false,
-      loggedElsewhere: 0,
-      error: null,
-    }
-  }
-
-  async loadDay(date: string, tasks: Task[], isConnected: boolean): Promise<TimesheetDay> {
-    const [sessions, rules, sent] = await Promise.all([
-      this.sessionRepo.findByDate(date),
+  async loadTracked({ from, to }: DateRange, tasks: Task[]): Promise<TrackedTime> {
+    const [sessions, rules, links] = await Promise.all([
+      this.sessionRepo.findByDateRange(from, to),
       this.getRules(tasks),
-      this.worklogRepo.findByDate(date),
+      this.worklogRepo.findByRange(from, to),
     ])
-    const { entries, unassigned, hasRunning } = buildTimesheet(sessions, tasks, rules)
-
-    const suggested: TimesheetRow[] = [
-      ...entries.map((e) => ({
-        ...this.newRow(date),
-        source: `ticket:${e.issueKey}`,
-        issueKey: e.issueKey,
-        startedAt: e.startedAt,
-        seconds: e.seconds,
-        suggestedSeconds: e.seconds,
-      })),
-      ...unassigned.map((u) => ({
-        ...this.newRow(date),
-        source: `task:${u.label}`,
-        label: u.label,
-        startedAt: u.startedAt,
-        seconds: u.seconds,
-        suggestedSeconds: u.seconds,
-      })),
-    ]
-    if (!isConnected) return { rows: suggested, hasRunning }
-
-    const keys = [...suggested.map((r) => r.issueKey), ...sent.map((s) => s.issueKey)]
-    const inJira = await this.loadWorklogs(date, [...new Set(keys.filter(Boolean))])
-    const sentIds = new Set(sent.map((s) => s.worklogId))
-
-    const rows = suggested.map((row) =>
-      this.applySent(row, sent.find((s) => s.source === row.source) ?? null, inJira),
-    )
-    const suggestedSources = new Set(suggested.map((r) => r.source))
-    for (const s of sent) {
-      if (suggestedSources.has(s.source)) continue
-      const row = this.applySent({ ...this.newRow(date), source: s.source }, s, inJira)
-      if (row.worklogId) rows.push(row)
-    }
-
     return {
-      rows: rows.map((row) => {
-        const found = inJira.get(row.issueKey)
-        if (!found) return row
-        return {
-          ...row,
-          error: found.error,
-          loggedElsewhere: sumSeconds(found.worklogs.filter((w) => !sentIds.has(w.id))),
-        }
-      }),
-      hasRunning,
+      sessions,
+      suggestions: buildSuggestions(sessions, tasks, rules),
+      links,
+      hasRunning: sessions.some((s) => !s.endedAt),
     }
   }
 
-  /** Creates or updates the worklog. Reads Jira first so the same time is never logged twice. */
-  async submit(date: string, row: TimesheetRow, allowExtra: boolean): Promise<string> {
-    const [existing, sent] = await Promise.all([
-      this.jira.getMyWorklogs(row.issueKey, date, date),
-      this.worklogRepo.findByDate(date),
-    ])
-    const input = { startedAt: row.startedAt, seconds: row.seconds, comment: row.comment }
-    // The saved link decides, not the row: the row looks new when Jira could not be read on load
-    const link = sent.find((s) => s.source === row.source)
-    if (link && link.issueKey !== row.issueKey) {
-      const previous = await this.jira.getMyWorklogs(link.issueKey, date, date)
-      if (previous.some((w) => w.id === link.worklogId)) {
-        throw new Error(`Already sent to ${link.issueKey}. Reload the day to edit it.`)
+  async load(range: DateRange, tasks: Task[], isConnected: boolean): Promise<TimesheetData> {
+    const tracked = await this.loadTracked(range, tasks)
+    if (!isConnected) return { ...tracked, isConnected, worklogs: [], summaries: {} }
+
+    const reported = await this.jira.getReport(range.from, range.to)
+    const summaries: Record<string, string> = {}
+    for (const w of reported) summaries[w.issueKey] = w.summary
+    const missing = new Set<string>()
+    for (const s of tracked.suggestions) {
+      if (s.issueKey && !(s.issueKey in summaries)) missing.add(s.issueKey)
+    }
+    const found = await mapConcurrently([...missing], async (key) => {
+      // A wrong key in a session description must not hide the rest of the period
+      const summary = await this.jira.getIssueSummary(key).catch(() => null)
+      return [key, summary] as const
+    })
+    for (const [key, summary] of found) if (summary) summaries[key] = summary
+
+    return { ...tracked, isConnected, worklogs: reported.map(toWorklog), summaries }
+  }
+
+  getIssueSummary(issueKey: string): Promise<string | null> {
+    return this.jira.getIssueSummary(issueKey)
+  }
+
+  async getCell(issueKey: string, date: string): Promise<CellUpdate> {
+    return this.toUpdate(issueKey, date, await this.jira.getMyWorklogs(issueKey, date, date))
+  }
+
+  /** Sets the day's total on a ticket. With several worklogs, the latest takes the difference. */
+  async setCell(
+    issueKey: string,
+    date: string,
+    expected: Worklog[],
+    seconds: number,
+    ack: Suggestion | null,
+  ): Promise<CellUpdate> {
+    if (seconds < MIN_WORKLOG_SECONDS) throw new Error('Use at least one minute')
+    const current = await this.verify(issueKey, date, expected)
+    let targetId: string
+    if (current.length === 0) {
+      const startedAt = ack?.startedAt ?? defaultStart(date)
+      targetId = await this.jira.addWorklog(issueKey, { startedAt, seconds, comment: null })
+    } else {
+      const latest = current.reduce((a, b) => (b.startedAt > a.startedAt ? b : a))
+      const total = current.reduce((sum, w) => sum + w.seconds, 0)
+      const next = latest.seconds + seconds - total
+      if (next < MIN_WORKLOG_SECONDS) {
+        throw new Error('This day has several worklogs here. Change them one by one in Day view.')
+      }
+      if (next !== latest.seconds) {
+        await this.jira.updateWorklog(issueKey, latest.id, { ...inputOf(latest), seconds: next })
+      }
+      targetId = latest.id
+    }
+    await this.acknowledge(ack, issueKey, date, current, targetId)
+    return this.getCell(issueKey, date)
+  }
+
+  async addWorklog(
+    issueKey: string,
+    date: string,
+    expected: Worklog[],
+    input: WorklogInput,
+    ack: Suggestion | null,
+  ): Promise<CellUpdate> {
+    const current = await this.verify(issueKey, date, expected)
+    const id = await this.jira.addWorklog(issueKey, input)
+    await this.acknowledge(ack, issueKey, date, current, id)
+    return this.getCell(issueKey, date)
+  }
+
+  async updateWorklog(
+    issueKey: string,
+    date: string,
+    expected: Worklog[],
+    worklogId: string,
+    input: WorklogInput,
+    ack: Suggestion | null,
+  ): Promise<CellUpdate> {
+    const current = await this.verify(issueKey, date, expected)
+    await this.jira.updateWorklog(issueKey, worklogId, input)
+    await this.acknowledge(ack, issueKey, date, current, worklogId)
+    return this.getCell(issueKey, date)
+  }
+
+  async deleteWorklogs(
+    issueKey: string,
+    date: string,
+    expected: Worklog[],
+    ids: string[],
+  ): Promise<{ update: CellUpdate; removed: Removed }> {
+    const current = await this.verify(issueKey, date, expected)
+    const links = (await this.worklogRepo.findByDate(date)).filter((l) => ids.includes(l.worklogId))
+    const worklogs = current.filter((w) => ids.includes(w.id))
+    for (const w of worklogs) await this.jira.deleteWorklog(issueKey, w.id)
+    return {
+      update: await this.getCell(issueKey, date),
+      removed: { issueKey, date, worklogs: worklogs.map(toWorklog), links },
+    }
+  }
+
+  /** Logs deleted worklogs again, still linked to the tracked time they came from. */
+  async restore({ issueKey, date, worklogs, links }: Removed): Promise<CellUpdate> {
+    for (const w of worklogs) {
+      const id = await this.jira.addWorklog(issueKey, inputOf(w))
+      for (const l of links.filter((l) => l.worklogId === w.id)) {
+        await this.worklogRepo.save({ ...l, worklogId: id })
       }
     }
+    return this.getCell(issueKey, date)
+  }
 
-    let worklogId: string
-    if (link && existing.some((w) => w.id === link.worklogId)) {
-      worklogId = link.worklogId
-      await this.jira.updateWorklog(row.issueKey, worklogId, input)
-    } else {
-      const sentIds = new Set(sent.map((s) => s.worklogId))
-      const elsewhere = sumSeconds(existing.filter((w) => !sentIds.has(w.id)))
-      if (elsewhere > 0 && !allowExtra) throw new LoggedElsewhereError(elsewhere)
-      worklogId = await this.jira.addWorklog(row.issueKey, input)
+  /** Jira is the source of truth: refuse to write over a change made since the table loaded. */
+  private async verify(issueKey: string, date: string, expected: Worklog[]) {
+    const current = await this.jira.getMyWorklogs(issueKey, date, date)
+    if (fingerprint(current) !== fingerprint(expected)) {
+      throw new ChangedInJiraError(await this.toUpdate(issueKey, date, current))
     }
+    return current
+  }
 
+  /** Marks the tracked time as sent, so it is no longer offered. */
+  private async acknowledge(
+    ack: Suggestion | null,
+    issueKey: string,
+    date: string,
+    current: JiraWorklog[],
+    targetId: string,
+  ) {
+    if (!ack) return
+    const link = (await this.worklogRepo.findByDate(date)).find((l) => l.source === ack.source)
+    const worklogId =
+      link && current.some((w) => w.id === link.worklogId) ? link.worklogId : targetId
     await this.worklogRepo.save({
       worklogId,
       date,
-      source: row.source,
-      issueKey: row.issueKey,
-      suggestedSeconds: row.suggestedSeconds,
+      source: ack.source,
+      issueKey,
+      suggestedSeconds: ack.seconds,
     })
-    return worklogId
   }
 
-  private applySent(
-    row: TimesheetRow,
-    sent: SentWorklog | null,
-    inJira: Map<string, { worklogs: JiraWorklog[]; error: string | null }>,
-  ): TimesheetRow {
-    if (!sent) return row
-    const worklog = inJira.get(sent.issueKey)?.worklogs.find((w) => w.id === sent.worklogId)
-    if (!worklog) return row
-    return {
-      ...row,
-      issueKey: sent.issueKey,
-      worklogId: worklog.id,
-      startedAt: worklog.startedAt,
-      seconds: worklog.seconds,
-      comment: worklog.comment,
-      isOutdated: row.suggestedSeconds !== sent.suggestedSeconds,
-    }
-  }
-
-  private async loadWorklogs(date: string, keys: string[]) {
-    const loaded = await mapConcurrently(keys, async (key) => {
-      try {
-        const worklogs = await this.jira.getMyWorklogs(key, date, date)
-        return [key, { worklogs, error: null as string | null }] as const
-      } catch (e) {
-        // One bad ticket must not hide the rest of the day
-        const error = e instanceof Error ? e.message : String(e)
-        return [key, { worklogs: [] as JiraWorklog[], error }] as const
-      }
-    })
-    return new Map(loaded)
+  private async toUpdate(issueKey: string, date: string, worklogs: JiraWorklog[]) {
+    const links = await this.worklogRepo.findByDate(date)
+    return { issueKey, date, worklogs: worklogs.map(toWorklog), links }
   }
 }
