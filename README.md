@@ -37,7 +37,7 @@ On Debian 12+, Ubuntu 22.04+ and derivatives, install with `sudo apt install ./T
 
 On Linux, the Jira API token is kept in the Secret Service keyring (GNOME Keyring or KWallet).
 
-**Data location:** `%APPDATA%\com.timetray.app\timetray.db` (Windows), `~/.local/share/com.timetray.app/timetray.db` (Linux)
+**Data location:** `%APPDATA%\com.timetray.app\timetray.db` (Windows), `~/.config/com.timetray.app/timetray.db` (Linux)
 
 ## Stack
 
