@@ -23,6 +23,7 @@ const latest = {
     'windows-x86_64-nsis': platform('-setup.exe'),
     'windows-x86_64-msi': platform('.msi'),
     'linux-x86_64-rpm': platform('.rpm'),
+    'linux-x86_64-deb': platform('.deb'),
   },
 }
 writeFileSync(join(folder, 'latest.json'), JSON.stringify(latest, null, 2) + '\n')

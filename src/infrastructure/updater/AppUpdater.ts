@@ -1,8 +1,7 @@
-import { getVersion } from '@tauri-apps/api/app'
+import { BundleType, getBundleType, getVersion } from '@tauri-apps/api/app'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check } from '@tauri-apps/plugin-updater'
-import { isLinux } from '../../shared/platform'
 
 const CHECK_TIMEOUT_MS = 15_000
 
@@ -33,7 +32,9 @@ export class AppUpdater {
     const update = await check({ timeout: CHECK_TIMEOUT_MS })
     if (!update) return null
     const { version, body: notes = '' } = update
-    if (isLinux) return { version, notes, download: downloadRpm, install: installRpm }
+    if ((await getBundleType()) === BundleType.Rpm) {
+      return { version, notes, download: downloadRpm, install: installRpm }
+    }
     return {
       version,
       notes,

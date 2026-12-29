@@ -82,13 +82,16 @@ jobs:
               src-tauri/target/release/bundle/nsis/*.exe.sig
               src-tauri/target/release/bundle/msi/*.msi
               src-tauri/target/release/bundle/msi/*.msi.sig
-          # Ubuntu 22.04's older glibc keeps the RPM runnable on every supported Fedora.
-          - name: Fedora
+          # Ubuntu 22.04's older glibc keeps the packages runnable on every supported Fedora,
+          # Debian 12+ and Ubuntu 22.04+.
+          - name: Linux
             os: ubuntu-22.04
-            bundles: rpm
+            bundles: rpm,deb
             artifacts: |
               src-tauri/target/release/bundle/rpm/*.rpm
               src-tauri/target/release/bundle/rpm/*.rpm.sig
+              src-tauri/target/release/bundle/deb/*.deb
+              src-tauri/target/release/bundle/deb/*.deb.sig
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -170,4 +173,5 @@ jobs:
             bundles/**/*.exe
             bundles/**/*.msi
             bundles/**/*.rpm
+            bundles/**/*.deb
             bundles/latest.json

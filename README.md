@@ -27,10 +27,15 @@ Download from the [releases page](https://github.com/eduardo-paes/timetray/relea
 | Windows (recommended) | `TimeTray_*_x64-setup.exe` (NSIS) |
 | Windows (MSI)         | `TimeTray_*_x64_en-US.msi`        |
 | Fedora (RPM)          | `TimeTray-*-1.x86_64.rpm`         |
+| Debian/Ubuntu (DEB)   | `TimeTray_*_amd64.deb`            |
 
 On Windows it installs per-user, so you don't need administrator rights.
 
-On Fedora, install with `sudo dnf install ./TimeTray-*.x86_64.rpm`. GNOME doesn't show tray icons out of the box. The RPM recommends `gnome-shell-extension-appindicator`, so enable that extension and log in again. KDE Plasma shows the icon without it. The Jira API token is kept in the Secret Service keyring (GNOME Keyring or KWallet).
+On Fedora, install with `sudo dnf install ./TimeTray-*.x86_64.rpm`. GNOME doesn't show tray icons out of the box. The RPM recommends `gnome-shell-extension-appindicator`, so enable that extension and log in again. KDE Plasma shows the icon without it.
+
+On Debian 12+, Ubuntu 22.04+ and derivatives, install with `sudo apt install ./TimeTray_*_amd64.deb`. If your desktop is GNOME and the tray icon is missing, run `sudo apt install gnome-shell-extension-appindicator`, enable the extension and log in again. The package doesn't recommend it, because apt would install GNOME Shell on other desktops too.
+
+On Linux, the Jira API token is kept in the Secret Service keyring (GNOME Keyring or KWallet).
 
 **Data location:** `%APPDATA%\com.timetray.app\timetray.db` (Windows), `~/.local/share/com.timetray.app/timetray.db` (Linux)
 
@@ -60,6 +65,12 @@ On Fedora, install with `sudo dnf install ./TimeTray-*.x86_64.rpm`. GNOME doesn'
   sudo dnf group install "c-development"
   ```
 
+- Debian/Ubuntu:
+
+  ```bash
+  sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libdbus-1-dev
+  ```
+
 ### Install
 
 ```bash
@@ -82,7 +93,7 @@ The tray icon appears in the system tray. Click it to open the dashboard. Closin
 npm run tauri build
 ```
 
-On Windows it writes installers to `src-tauri/target/release/bundle/nsis/` and `bundle/msi/`. On Linux, `npm run tauri build -- --bundles rpm` writes the Fedora package to `bundle/rpm/`.
+On Windows it writes installers to `src-tauri/target/release/bundle/nsis/` and `bundle/msi/`. On Linux, `npm run tauri build -- --bundles rpm,deb` writes the Fedora package to `bundle/rpm/` and the Debian one to `bundle/deb/`.
 
 ## Scripts
 
