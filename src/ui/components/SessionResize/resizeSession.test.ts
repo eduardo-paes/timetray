@@ -3,7 +3,9 @@ import {
   MIN_SESSION_MS,
   buildChanges,
   buildResizeContext,
+  clockToMs,
   endLimits,
+  parseClock,
   startLimits,
 } from './resizeSession'
 import { WorkSession } from '../../../domain/session/WorkSession'
@@ -74,6 +76,36 @@ describe('limits', () => {
       min: ms(b.startedAt) + MIN_SESSION_MS,
       max: ms(c.endedAt!) - MIN_SESSION_MS,
     })
+  })
+})
+
+describe('typed times', () => {
+  it('understands the usual ways to write a time', () => {
+    const inputs = ['9:05', '09:05', '905', '0905', '9h05', '9.05', ' 9 : 05 ']
+    expect(inputs.map(parseClock)).toEqual(inputs.map(() => 9 * 60 + 5))
+    expect(['9', '14h', '0:00'].map(parseClock)).toEqual([540, 840, 0])
+  })
+
+  it('refuses what is not a time', () => {
+    expect(['', 'abc', '24:00', '12:60', '9:5', '12345', '-1'].map(parseClock)).toEqual(
+      new Array(7).fill(null),
+    )
+  })
+
+  it('reaches the whole day when there is no neighbor, but never the future', () => {
+    const ctx = buildResizeContext([b], 'b', DATE, NOW)!
+    expect(startLimits(ctx, ctx.current.end).min).toBe(new Date(`${DATE}T00:00:00`).getTime())
+    expect(endLimits(ctx, ctx.current.start).max).toBe(
+      Math.min(NOW, new Date(`${DATE}T23:59:59.999`).getTime()),
+    )
+  })
+
+  it('reads a time past midnight as the next day only when that fits', () => {
+    const at = (day: string, time: string) => new Date(`2024-01-${day}T${time}:00`).getTime()
+    const overnight = { min: at('01', '23:01'), max: at('02', '02:00') }
+    expect(clockToMs(30, '2024-01-01', overnight)).toBe(at('02', '00:30'))
+    expect(clockToMs(23 * 60 + 30, '2024-01-01', overnight)).toBe(at('01', '23:30'))
+    expect(clockToMs(3 * 60, '2024-01-01', overnight)).toBe(at('01', '03:00'))
   })
 })
 
