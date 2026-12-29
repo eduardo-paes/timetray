@@ -78,4 +78,22 @@ describe('JiraClient', () => {
     const missing = vi.fn(async () => ({ status: 404, body: '', retryAfter: null }))
     expect(await new JiraClient(missing, async () => {}).getIssueSummary('PROJ-9')).toBeNull()
   })
+
+  it("reads the user's open tickets, page after page", async () => {
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce(
+        ok({
+          issues: [{ key: 'PROJ-1', fields: { summary: 'A', status: { name: 'To Do' } } }],
+          nextPageToken: 'next',
+        }),
+      )
+      .mockResolvedValueOnce(ok({ issues: [{ key: 'PROJ-2', fields: { summary: 'B' } }] }))
+    const found = await new JiraClient(transport, async () => {}).getAssignedIssues()
+    expect(found).toEqual([
+      { key: 'PROJ-1', summary: 'A', status: 'To Do' },
+      { key: 'PROJ-2', summary: 'B', status: '' },
+    ])
+    expect(JSON.parse(transport.mock.calls[1][2]).nextPageToken).toBe('next')
+  })
 })

@@ -13,6 +13,7 @@ import { DateRange } from '../../domain/balance/Period'
 import { TimesheetRules, parseRules } from '../../domain/timesheet/Timesheet'
 import { ReportIdentity } from '../../domain/timesheet/Report'
 import { Suggestion, Worklog, WorklogLink, buildSuggestions } from '../../domain/timesheet/Grid'
+import { projectOf } from '../../domain/session/SessionNote'
 import { isoToLocalDate } from '../../shared/utils'
 
 const RULES_KEY = 'jiraRules'
@@ -96,6 +97,16 @@ export class TimesheetService {
 
   async saveRules(rules: TimesheetRules): Promise<void> {
     await this.settingsRepo.set(RULES_KEY, JSON.stringify(rules))
+  }
+
+  /** Teaches the timesheet the projects of tickets picked for a session, so it finds them. */
+  async addTicketProjects(issueKeys: string[], tasks: Task[]): Promise<void> {
+    const rules = await this.getRules(tasks)
+    const missing = [...new Set(issueKeys.map(projectOf))].filter(
+      (p) => !rules.ticketProjects.includes(p),
+    )
+    if (missing.length === 0) return
+    await this.saveRules({ ...rules, ticketProjects: [...rules.ticketProjects, ...missing] })
   }
 
   async getReportIdentity(): Promise<ReportIdentity> {

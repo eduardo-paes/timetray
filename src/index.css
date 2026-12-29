@@ -89,3 +89,109 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #c87a2b;
 }
+
+/* Sidebar tasks and sessions: lift toward the pointer and glow in the task's colour */
+.task-hover {
+  position: relative;
+  isolation: isolate;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 220ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.task-hover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--task-color) 22%, transparent),
+    transparent 75%
+  );
+  opacity: 0;
+  transform: translateX(-12%);
+  transition:
+    opacity 220ms ease,
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+.task-hover .task-dot {
+  background-color: var(--task-color);
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 260ms ease;
+}
+.task-hover:hover {
+  transform: translateX(3px) scale(1.025);
+  box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--task-color) 70%, transparent);
+}
+.task-hover:hover::before {
+  opacity: 1;
+  transform: translateX(0);
+}
+.task-hover:hover .task-dot {
+  transform: scale(1.45);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--task-color) 25%, transparent);
+}
+.task-hover:active {
+  transform: translateX(3px) scale(0.99);
+  transition-duration: 80ms;
+}
+.task-hover[aria-disabled='true']:hover {
+  transform: none;
+  box-shadow: none;
+}
+.task-hover[aria-disabled='true']:hover::before {
+  opacity: 0;
+}
+
+.session-modal-backdrop {
+  animation: modal-fade 160ms ease-out;
+}
+.session-modal {
+  animation: modal-rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ticket-menu {
+  animation: modal-rise 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ticket-chip {
+  animation: chip-pop 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes chip-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-hover,
+  .task-hover::before,
+  .task-hover .task-dot,
+  .session-modal-backdrop,
+  .session-modal,
+  .ticket-menu,
+  .ticket-chip {
+    transition: none;
+    animation: none;
+  }
+  .task-hover:hover,
+  .task-hover:active,
+  .task-hover:hover .task-dot {
+    transform: none;
+  }
+}

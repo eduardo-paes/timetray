@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { CSSProperties, useState } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { Task } from '../../../domain/task/Task'
 
@@ -49,8 +49,8 @@ function TaskListItem({
   return (
     <li
       className={`
-        group flex items-center gap-2 px-3 py-2 rounded-[10px]
-        transition-colors select-none
+        task-hover group flex items-center gap-2 px-3 py-2 rounded-[10px]
+        select-none
         ${
           task.enabled
             ? isActive
@@ -60,11 +60,10 @@ function TaskListItem({
         }
       `}
       onClick={() => task.enabled && !isActive && onSwitch()}
+      aria-disabled={!task.enabled || isActive}
+      style={{ '--task-color': task.color ?? '#7B8794' } as CSSProperties}
     >
-      <span
-        className="w-2.5 h-2.5 rounded-full shrink-0"
-        style={{ backgroundColor: task.color ?? '#7B8794' }}
-      />
+      <span className="task-dot w-2.5 h-2.5 rounded-full shrink-0" />
       <span className="flex-1 text-sm font-medium truncate">{task.name}</span>
 
       {isActive && <span className="text-[10px] text-copper font-mono animate-pulse"></span>}

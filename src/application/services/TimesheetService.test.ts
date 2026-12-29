@@ -14,6 +14,7 @@ let sessions: WorkSession[]
 let links: WorklogLink[]
 let inJira: JiraWorklog[]
 let service: TimesheetService
+let settings: string
 
 function session(minutes: number, description: string): WorkSession {
   const start = new Date(`${DATE}T10:00:00`)
@@ -44,6 +45,7 @@ async function cell() {
 
 beforeEach(() => {
   sessions = [session(60, 'PROJ-1')]
+  settings = JSON.stringify({ ticketProjects: ['PROJ'] })
   links = []
   inJira = []
   let nextId = 1
@@ -56,7 +58,12 @@ beforeEach(() => {
         links = [...links.filter((l) => l.source !== w.source && l.worklogId !== w.worklogId), w]
       },
     },
-    { get: async () => JSON.stringify({ ticketProjects: ['PROJ'] }), set: async () => {} },
+    {
+      get: async () => settings,
+      set: async (_key, value) => {
+        settings = value
+      },
+    },
     {
       getMyWorklogs: async (key) => inJira.filter((w) => w.issueKey === key).map((w) => ({ ...w })),
       getReport: async () => inJira.map((w) => ({ ...w, date: DATE, summary: 'Login' })),
@@ -158,5 +165,10 @@ describe('TimesheetService', () => {
     const data = await service.load(RANGE, tasks, false)
     expect(data).toMatchObject({ isConnected: false, worklogs: [], summaries: {} })
     expect(data.suggestions).toHaveLength(1)
+  })
+
+  it('learns the projects of tickets picked for a session', async () => {
+    await service.addTicketProjects(['PROJ-2', 'OPS-7', 'OPS-8'], tasks)
+    expect((await service.getRules(tasks)).ticketProjects).toEqual(['PROJ', 'OPS'])
   })
 })

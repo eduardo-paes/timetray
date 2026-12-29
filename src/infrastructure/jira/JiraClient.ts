@@ -4,6 +4,7 @@ import { daysFrom, isoToLocalDate, localDayBounds } from '../../shared/utils'
 const PAGE_SIZE = 100
 const MAX_ATTEMPTS = 4
 const CONCURRENCY = 6
+const MAX_ASSIGNED = 300
 
 export interface JiraAccount {
   site: string
@@ -21,6 +22,12 @@ export interface JiraWorklog {
 export interface ReportedWorklog extends JiraWorklog {
   date: string
   summary: string
+}
+
+export interface JiraIssue {
+  key: string
+  summary: string
+  status: string
 }
 
 export interface WorklogInput {
@@ -203,6 +210,29 @@ export class JiraClient {
       if (e instanceof JiraError && e.status === 404) return null
       throw e
     }
+  }
+
+  /** Open tickets assigned to the user, most recently updated first. */
+  async getAssignedIssues(): Promise<JiraIssue[]> {
+    const jql = 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC'
+    const found: JiraIssue[] = []
+    let nextPageToken: string | undefined
+    do {
+      const page = await this.request<{
+        issues: Array<{ key: string; fields: { summary: string; status?: { name: string } } }>
+        nextPageToken?: string
+      }>('POST', '/rest/api/3/search/jql', {
+        jql,
+        fields: ['summary', 'status'],
+        maxResults: PAGE_SIZE,
+        nextPageToken,
+      })
+      for (const { key, fields } of page.issues) {
+        found.push({ key, summary: fields.summary, status: fields.status?.name ?? '' })
+      }
+      nextPageToken = page.nextPageToken
+    } while (nextPageToken && found.length < MAX_ASSIGNED)
+    return found
   }
 
   /** Everything the user logged between two local dates, oldest first. */
