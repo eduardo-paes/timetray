@@ -5,6 +5,8 @@ import { SessionTimeChange } from '../../components/SessionResize/resizeSession'
 
 interface Props {
   daySessions: WorkSession[]
+  selectedSessionId: string | null
+  onSelectSession: (id: string | null) => void
   tasks: Task[]
   onUpdateSession: (
     id: string,
@@ -17,6 +19,8 @@ interface Props {
 
 export function SidebarRight({
   daySessions,
+  selectedSessionId,
+  onSelectSession,
   tasks,
   onUpdateSession,
   onDeleteSession,
@@ -24,16 +28,14 @@ export function SidebarRight({
   onResizeSessions,
 }: Props) {
   return (
-    <div className="flex flex-col h-full p-4 gap-4 overflow-hidden">
-      <div className="shrink-0">
-        <div className="text-[10px] text-steel-disabled uppercase tracking-widest font-medium mb-2">
-          Sessions
-        </div>
-      </div>
+    <div className="flex flex-col h-full px-4 pt-6 pb-4 gap-3 overflow-hidden">
+      <h2 className="shrink-0 px-1 text-sm font-medium text-steel-primary">Sessions</h2>
 
       <div className="flex-1 overflow-y-auto">
         <SessionTimeline
           sessions={daySessions}
+          selectedId={selectedSessionId}
+          onSelect={onSelectSession}
           tasks={tasks}
           onUpdateSession={onUpdateSession}
           onDeleteSession={onDeleteSession}

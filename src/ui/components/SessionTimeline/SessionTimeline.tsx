@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Circle, RotateCcw } from 'lucide-react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
-import { formatDuration, formatTime } from '../../../shared/utils'
-import { useTimer } from '../../hooks/useTimer'
+import { formatHours } from '../../../shared/duration'
+import { formatTime } from '../../../shared/utils'
 import { useAppStore } from '../../../app/store/appStore'
 import { SessionResizeModal } from '../SessionResize/SessionResizeModal'
 import { SessionTimeChange } from '../SessionResize/resizeSession'
@@ -11,6 +11,8 @@ import { SessionTimeChange } from '../SessionResize/resizeSession'
 interface Props {
   sessions: WorkSession[]
   tasks: Task[]
+  selectedId: string | null
+  onSelect: (id: string | null) => void
   onUpdateSession: (
     id: string,
     data: { description?: string | null; taskId?: string },
@@ -23,6 +25,8 @@ interface Props {
 export function SessionTimeline({
   sessions,
   tasks,
+  selectedId,
+  onSelect,
   onUpdateSession,
   onDeleteSession,
   onResumeSession,
@@ -31,35 +35,26 @@ export function SessionTimeline({
   const taskMap = new Map(tasks.map((t) => [t.id, t]))
   const activeSession = useAppStore((s) => s.activeSession)
   const selectedDate = useAppStore((s) => s.selectedDate)
-  const liveElapsed = useTimer()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [draftTaskId, setDraftTaskId] = useState('')
-  const [draftDescription, setDraftDescription] = useState('')
+  const selectedRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
   const [resizingId, setResizingId] = useState<string | null>(null)
 
+  useEffect(() => {
+    selectedRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [selectedId])
+
   if (sessions.length === 0) {
-    return <p className="text-steel-muted text-xs text-center py-4">No sessions</p>
+    return <p className="px-1 text-steel-muted text-xs">None on this day.</p>
   }
 
-  function openEdit(session: WorkSession) {
-    setSelectedId(session.id)
-    setDraftTaskId(session.taskId)
-    setDraftDescription(session.description ?? '')
-  }
-
-  function closeEdit() {
-    setSelectedId(null)
-  }
-
-  async function handleSave(id: string) {
+  async function handleSave(id: string, taskId: string, description: string) {
     setSaving(true)
     try {
       await onUpdateSession(id, {
-        taskId: draftTaskId,
-        description: draftDescription.trim() || null,
+        taskId,
+        description: description.trim() || null,
       })
-      setSelectedId(null)
+      onSelect(null)
     } finally {
       setSaving(false)
     }
@@ -69,7 +64,7 @@ export function SessionTimeline({
     setSaving(true)
     try {
       await onDeleteSession(id)
-      setSelectedId(null)
+      onSelect(null)
     } finally {
       setSaving(false)
     }
@@ -79,7 +74,7 @@ export function SessionTimeline({
     setSaving(true)
     try {
       await onResumeSession(id)
-      setSelectedId(null)
+      onSelect(null)
     } finally {
       setSaving(false)
     }
@@ -87,24 +82,24 @@ export function SessionTimeline({
 
   async function handleResize(changes: SessionTimeChange[]) {
     await onResizeSessions(changes)
-    setSelectedId(null)
+    onSelect(null)
   }
-
-  const enabledTasks = tasks.filter((t) => t.enabled)
-  const canResize = sessions.length > 1
 
   return (
     <div className="space-y-1 overflow-y-auto">
       {[...sessions].reverse().map((session) => {
         const task = taskMap.get(session.taskId)
         const isActive = session.id === activeSession?.id
-        const secs = isActive ? liveElapsed : elapsedSeconds(session)
         const isSelected = session.id === selectedId
         const canResume = !isActive && !!task?.enabled
-        const toggleEdit = () => (isSelected ? closeEdit() : openEdit(session))
+        const toggleEdit = () => onSelect(isSelected ? null : session.id)
 
         return (
-          <div key={session.id} className="session-card rounded-[8px]">
+          <div
+            key={session.id}
+            ref={isSelected ? selectedRef : undefined}
+            className="session-card rounded-[8px]"
+          >
             {/* Row header — a div so the Resume button can nest without invalid button-in-button */}
             <div
               role="button"
@@ -131,15 +126,15 @@ export function SessionTimeline({
                 style={{ backgroundColor: task?.color ?? '#7B8794' }}
               />
               <div className="flex-1 min-w-0">
-                <div className="text-steel-secondary truncate font-medium">
+                <div className="text-steel-primary truncate font-medium">
                   {task?.name ?? 'Unknown'}
                 </div>
-                <div className="text-steel-disabled text-[10px]">
+                <div className="text-steel-muted text-[11px] tabular-nums">
                   {formatTime(session.startedAt)}
                   {session.endedAt ? ` – ${formatTime(session.endedAt)}` : ' – now'}
                 </div>
                 {session.description && !isSelected && (
-                  <div className="text-steel-muted text-[10px] truncate mt-0.5 italic">
+                  <div className="text-steel-secondary text-[11px] truncate mt-0.5">
                     {session.description}
                   </div>
                 )}
@@ -159,8 +154,8 @@ export function SessionTimeline({
                   <RotateCcw size={13} />
                 </button>
               )}
-              <span className="text-steel-muted font-mono tabular-nums text-[11px] shrink-0">
-                {formatDuration(secs)}
+              <span className="text-steel-secondary tabular-nums text-xs shrink-0">
+                {formatHours(elapsedSeconds(session))}
               </span>
               {isActive && (
                 <Circle
@@ -171,6 +166,7 @@ export function SessionTimeline({
             </div>
 
             <div
+              inert={!isSelected}
               className={`session-card-edit-form grid transition-[grid-template-rows] duration-200 ease-in-out ${
                 isSelected ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
               }`}
@@ -181,78 +177,17 @@ export function SessionTimeline({
                     isSelected ? 'opacity-100' : 'opacity-0'
                   }`}
                 >
-                  {/* Task selector */}
-                  <div>
-                    <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
-                      Task
-                    </label>
-                    <select
-                      value={draftTaskId}
-                      onChange={(e) => setDraftTaskId(e.target.value)}
-                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-hidden focus:border-copper/60"
-                    >
-                      {enabledTasks.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                      {task && !task.enabled && <option value={task.id}>{task.name}</option>}
-                    </select>
-                  </div>
-
-                  {/* Description */}
-                  <div>
-                    <label className="text-[9px] text-steel-disabled uppercase tracking-widest block mb-1">
-                      Note
-                    </label>
-                    <textarea
-                      value={draftDescription}
-                      onChange={(e) => setDraftDescription(e.target.value)}
-                      placeholder="Add a note…"
-                      rows={2}
-                      className="w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-hidden focus:border-copper/60 resize-none placeholder:text-steel-disabled"
-                    />
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      {!isActive && (
-                        <button
-                          onClick={() => handleDelete(session.id)}
-                          disabled={saving}
-                          className="text-[10px] text-red-400/70 hover:text-red-400 transition-colors disabled:opacity-40"
-                        >
-                          Delete
-                        </button>
-                      )}
-                      {canResize && (
-                        <button
-                          onClick={() => setResizingId(session.id)}
-                          disabled={saving}
-                          className="text-[10px] text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
-                        >
-                          Resize
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex gap-1.5">
-                      <button
-                        onClick={closeEdit}
-                        disabled={saving}
-                        className="px-2 py-1 text-[10px] text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={() => handleSave(session.id)}
-                        disabled={saving}
-                        className="px-2 py-1 text-[10px] bg-copper/20 border border-copper/40 text-copper-bright hover:bg-copper/30 rounded-[6px] transition-colors disabled:opacity-40"
-                      >
-                        {saving ? '…' : 'Save'}
-                      </button>
-                    </div>
-                  </div>
+                  {/* The key drops unsaved changes whenever the form opens or closes */}
+                  <SessionForm
+                    key={String(isSelected)}
+                    session={session}
+                    tasks={tasks.filter((t) => t.enabled || t.id === session.taskId)}
+                    isSaving={saving}
+                    onSave={(taskId, description) => handleSave(session.id, taskId, description)}
+                    onCancel={() => onSelect(null)}
+                    onDelete={isActive ? undefined : () => handleDelete(session.id)}
+                    onResize={() => setResizingId(session.id)}
+                  />
                 </div>
               </div>
             </div>
@@ -271,5 +206,80 @@ export function SessionTimeline({
         />
       )}
     </div>
+  )
+}
+
+interface SessionFormProps {
+  session: WorkSession
+  tasks: Task[]
+  isSaving: boolean
+  onSave: (taskId: string, description: string) => void
+  onCancel: () => void
+  onDelete?: () => void
+  onResize: () => void
+}
+
+function SessionForm({ session, tasks, isSaving, onSave, onCancel, ...actions }: SessionFormProps) {
+  const [taskId, setTaskId] = useState(session.taskId)
+  const [description, setDescription] = useState(session.description ?? '')
+  const labelCls = 'text-[11px] text-steel-muted block mb-1'
+  const fieldCls =
+    'w-full bg-obs-800 border border-obs-500 text-steel-secondary text-xs rounded-[6px] px-2 py-1 focus:outline-hidden focus:border-copper/60'
+
+  return (
+    <>
+      <label className="block">
+        <span className={labelCls}>Task</span>
+        <select value={taskId} onChange={(e) => setTaskId(e.target.value)} className={fieldCls}>
+          {tasks.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className={labelCls}>Note</span>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Add a note…"
+          rows={2}
+          className={`${fieldCls} resize-none placeholder:text-steel-muted`}
+        />
+      </label>
+      <div className="flex items-center gap-3 text-[11px]">
+        {actions.onDelete && (
+          <button
+            onClick={actions.onDelete}
+            disabled={isSaving}
+            className="text-red-400/80 hover:text-red-400 transition-colors disabled:opacity-40"
+          >
+            Delete
+          </button>
+        )}
+        <button
+          onClick={actions.onResize}
+          disabled={isSaving}
+          className="text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
+        >
+          Edit time
+        </button>
+        <button
+          onClick={onCancel}
+          disabled={isSaving}
+          className="ml-auto text-steel-muted hover:text-steel-primary transition-colors disabled:opacity-40"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={() => onSave(taskId, description)}
+          disabled={isSaving}
+          className="px-2 py-1 bg-copper/20 border border-copper/40 text-copper-bright hover:bg-copper/30 rounded-[6px] transition-colors disabled:opacity-40"
+        >
+          Save
+        </button>
+      </div>
+    </>
   )
 }

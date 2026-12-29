@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Play } from 'lucide-react'
 import { SettingsPanel } from '../../components/Settings/SettingsPanel'
 import { TimesheetPanel } from '../../components/Jira/TimesheetPanel'
 import { DashboardPanel } from '../../components/Dashboard/DashboardPanel'
@@ -13,9 +12,10 @@ import { TaskForm } from '../../components/TaskForm/TaskForm'
 import { UpdateDialog } from '../../components/Update/UpdateDialog'
 import { useUpdateCheck } from '../../hooks/useUpdateCheck'
 import { useTimer } from '../../hooks/useTimer'
-import { formatDuration, todayString } from '../../../shared/utils'
+import { todayString } from '../../../shared/utils'
 import { Task } from '../../../domain/task/Task'
 import { HistoryService } from '../../../application/services/HistoryService'
+import { Tracker } from '../../components/Home/Tracker'
 import { DayOverview } from '../../components/DayOverview/DayOverview'
 import { SessionRepository } from '../../../infrastructure/persistence/SessionRepository'
 import { getDb } from '../../../infrastructure/db/database'
@@ -29,10 +29,9 @@ export function DashboardLayout() {
   const [isUpdateOpen, setIsUpdateOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
   const [view, setView] = useState<View>('home')
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
 
   const dayLoadSeq = useRef(0)
-
-  const activeTask = store.tasks.find((t) => t.id === store.activeSession?.taskId)
 
   // Derived from daySessions so any session mutation recomputes it; `elapsed` keeps the
   // active session's share ticking in sync with the sidebar.
@@ -126,7 +125,8 @@ export function DashboardLayout() {
     data: { description?: string | null; taskId?: string },
   ) {
     const updated = await sessionService.updateSession(id, data)
-    if (store.activeSession?.id === id) {
+    // Leaving the note field by switching tasks saves it while the active session changes
+    if (useAppStore.getState().activeSession?.id === id) {
       store.setActiveSession(updated)
     }
     await refreshSessions()
@@ -245,84 +245,38 @@ export function DashboardLayout() {
         <>
           {/* Main area */}
           <main className="flex-1 flex flex-col overflow-hidden">
-            {/* Header */}
-            <header className="flex items-center justify-between px-8 py-5 border-b border-obs-500/60 shrink-0">
-              <div>
-                <div className="text-[10px] text-steel-disabled uppercase tracking-widest mb-1">
-                  Now Tracking
-                </div>
-                {activeTask ? (
-                  <div
-                    className="text-lg font-semibold"
-                    style={{ color: activeTask.color ?? '#C87A2B' }}
-                  >
-                    {activeTask.name}
-                  </div>
-                ) : (
-                  <div className="text-lg font-semibold text-steel-disabled">Nothing tracked</div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-4">
-                {store.activeSession && (
-                  <>
-                    <div className="text-5xl font-mono font-bold tabular-nums text-steel-primary tracking-tight">
-                      {formatDuration(elapsed)}
-                    </div>
-                    <button
-                      onClick={handleStopTracking}
-                      className="px-3 py-1.5 text-xs border border-obs-500 text-steel-muted hover:text-steel-primary hover:border-copper rounded-[10px] transition-colors"
-                    >
-                      Stop
-                    </button>
-                  </>
-                )}
-              </div>
-            </header>
-
-            {/* Task switch buttons */}
-            <div className="px-8 py-4 flex gap-2 flex-wrap border-b border-obs-500/40 shrink-0">
-              {store.tasks
-                .filter((t) => t.enabled)
-                .map((task) => {
-                  const isActive = task.id === store.activeSession?.taskId
-                  return (
-                    <button
-                      key={task.id}
-                      onClick={() => !isActive && handleSwitchTask(task.id)}
-                      disabled={isActive}
-                      className={`
-                      flex items-center gap-2 px-3 py-1.5 rounded-[10px] text-sm transition-colors
-                      ${
-                        isActive
-                          ? 'bg-copper/10 border border-copper/50 text-copper-bright cursor-default'
-                          : 'bg-obs-800 border border-obs-500 text-steel-secondary hover:bg-obs-700 hover:border-obs-500 cursor-pointer'
-                      }
-                    `}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: task.color ?? '#7B8794' }}
-                      />
-                      {task.name}
-                      {isActive && (
-                        <Play
-                          size={10}
-                          className="text-copper animate-pulse fill-current stroke-0"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <Tracker
+                tasks={store.tasks}
+                activeSession={store.activeSession}
+                elapsed={elapsed}
+                lastSession={
+                  store.selectedDate === todayString()
+                    ? (store.daySessions[store.daySessions.length - 1] ?? null)
+                    : null
+                }
+                onSwitch={handleSwitchTask}
+                onStop={handleStopTracking}
+                onResume={handleResumeSession}
+                onChangeNote={(id, description) => handleUpdateSession(id, { description })}
+              />
+              <DayOverview
+                summary={daySummary}
+                sessions={store.daySessions}
+                tasks={store.tasks}
+                selectedSessionId={selectedSessionId}
+                onSelectSession={setSelectedSessionId}
+                onSelectDate={openDay}
+              />
             </div>
-
-            <DayOverview summary={daySummary} sessions={store.daySessions} />
           </main>
 
           {/* Right sidebar */}
-          <aside className="w-64 border-l border-obs-500/60 flex flex-col shrink-0">
+          <aside className="w-64 xl:w-72 border-l border-obs-500/60 flex flex-col shrink-0">
             <SidebarRight
               daySessions={store.daySessions}
+              selectedSessionId={selectedSessionId}
+              onSelectSession={setSelectedSessionId}
               tasks={store.tasks}
               onUpdateSession={handleUpdateSession}
               onDeleteSession={handleDeleteSession}
