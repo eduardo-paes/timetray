@@ -195,3 +195,18 @@ body {
     transform: none;
   }
 }
+
+/* Sessions sidebar: one block per session, tinted with its task's colour */
+.session-block {
+  border-left-color: var(--block-color);
+  /* Opaque, so the ruler lines stay behind the blocks */
+  background-color: color-mix(in srgb, var(--block-color) 14%, var(--color-obs-950));
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.session-block:hover,
+.session-block:focus-visible {
+  background-color: color-mix(in srgb, var(--block-color) 24%, var(--color-obs-950));
+  outline: none;
+}

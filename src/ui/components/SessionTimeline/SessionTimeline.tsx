@@ -1,6 +1,9 @@
 import { CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
-import { Circle, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
+import { projectOf, splitNote } from '../../../domain/session/SessionNote'
+import { useTicketTitles } from '../../hooks/useTicketTitles'
+import { TWO_LINES, layoutBlocks } from './layoutBlocks'
 import { Task } from '../../../domain/task/Task'
 import { formatHours } from '../../../shared/duration'
 import { formatTime } from '../../../shared/utils'
@@ -39,6 +42,7 @@ export function SessionTimeline({
   const activeSession = useAppStore((s) => s.activeSession)
   const selectedDate = useAppStore((s) => s.selectedDate)
   const selectedRef = useRef<HTMLDivElement>(null)
+  const latestRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
 
   const { timesheetService, jiraClient } = useServices()
@@ -47,6 +51,34 @@ export function SessionTimeline({
   const rules = useTimesheetRules(tasks)
   const selected = sessions.find((s) => s.id === selectedId)
   const closeModal = useCallback(() => onSelect(null), [onSelect])
+  const projects = [
+    ...(rules?.ticketProjects ?? []),
+    ...(tickets?.issues ?? []).map((i) => projectOf(i.key)),
+  ]
+  const details = new Map(
+    sessions.map((s) => {
+      const rule = rules?.tasks[s.taskId]
+      const split = splitNote(s.description, projects)
+      const keys = rule?.kind === 'issue' && rule.issueKey ? [rule.issueKey] : split.tickets
+      return [s.id, { keys, note: split.note }]
+    }),
+  )
+  const titles = useTicketTitles([...details.values()].flatMap((d) => d.keys))
+  const latestId = activeSession?.id ?? sessions[sessions.length - 1]?.id
+  const [now, setNow] = useState(() => Date.now())
+  const layout = layoutBlocks(sessions, now)
+  const blockOf = new Map(layout.blocks.map((b) => [b.id, b]))
+
+  useEffect(() => {
+    if (!activeSession) return
+    // The running block grows; every 10s is smooth enough at 2.4 px per minute
+    const interval = setInterval(() => setNow(Date.now()), 10_000)
+    return () => clearInterval(interval)
+  }, [activeSession])
+
+  useEffect(() => {
+    latestRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [selectedDate, latestId])
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -84,85 +116,137 @@ export function SessionTimeline({
   }
 
   return (
-    <div className="space-y-1">
-      {[...sessions].reverse().map((session) => {
+    <div className="relative ml-10 my-2" style={{ height: layout.height }}>
+      {layout.hours.map((hour) => (
+        <div
+          key={hour.label}
+          className="absolute -left-10 right-0 flex items-center gap-2 pointer-events-none"
+          style={{ top: hour.top, transform: 'translateY(-50%)' }}
+        >
+          <span className="w-8 text-right text-[10px] tabular-nums text-steel-muted">
+            {hour.label}
+          </span>
+          <span className="flex-1 border-t border-dashed border-obs-500/70" />
+        </div>
+      ))}
+
+      {layout.gaps.map((gap) => (
+        <div
+          key={gap.top}
+          className="absolute inset-x-0 flex items-center justify-center rounded-[6px] border border-dashed border-obs-500 text-[10px] text-steel-muted"
+          style={{ top: gap.top + 7, height: gap.height - 14 }}
+        >
+          {formatHours(gap.seconds)} not tracked
+        </div>
+      ))}
+
+      {sessions.map((session) => {
+        const block = blockOf.get(session.id)!
         const task = taskMap.get(session.taskId)
+        const color = task?.color ?? '#7B8794'
         const isActive = session.id === activeSession?.id
         const isSelected = session.id === selectedId
         const canResume = !isActive && !!task?.enabled
+        const { keys, note } = details.get(session.id)!
+        const range = `${formatTime(session.startedAt)} – ${session.endedAt ? formatTime(session.endedAt) : 'now'}`
+        const duration = formatHours(elapsedSeconds(session))
+        const title = keys[0] ? titles.get(keys[0]) : null
+        const second = title ?? (note || range)
         const open = () => onSelect(session.id)
 
         return (
           <div
             key={session.id}
-            ref={isSelected ? selectedRef : undefined}
-            className="session-card rounded-[8px]"
+            ref={
+              isSelected
+                ? selectedRef
+                : session.id === latestId && !selectedId
+                  ? latestRef
+                  : undefined
+            }
+            role="button"
+            tabIndex={0}
+            aria-haspopup="dialog"
+            aria-label={`${task?.name ?? 'Unknown'}, ${range}, ${duration}`}
+            title={[task?.name ?? 'Unknown', keys.join(' '), range, duration]
+              .filter(Boolean)
+              .join(' · ')}
+            onClick={open}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                open()
+              }
+            }}
+            style={
+              { top: block.top, height: block.height, '--block-color': color } as CSSProperties
+            }
+            className={`session-block group absolute inset-x-0 px-2 rounded-[6px] border-l-[3px] overflow-hidden cursor-pointer ${
+              block.height < TWO_LINES ? 'flex items-center' : 'pt-1'
+            } ${
+              isActive
+                ? 'ring-1 ring-inset ring-copper/60'
+                : isSelected
+                  ? 'ring-1 ring-inset ring-steel-primary/40'
+                  : ''
+            }`}
           >
-            {/* Row header — a div so the Resume button can nest without invalid button-in-button */}
-            <div
-              role="button"
-              tabIndex={0}
-              aria-haspopup="dialog"
-              style={{ '--task-color': task?.color ?? '#7B8794' } as CSSProperties}
-              onClick={open}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  open()
-                }
-              }}
-              className={`task-hover group w-full flex items-center gap-2 px-2.5 py-2 text-xs text-left rounded-[8px] cursor-pointer ${
-                isActive
-                  ? 'bg-copper/8 border border-copper/30'
-                  : isSelected
-                    ? 'bg-obs-700 border border-obs-500'
-                    : 'bg-obs-800/50 hover:bg-obs-800 border border-transparent'
-              }`}
-            >
-              <span className="task-dot w-2 h-2 rounded-full shrink-0" />
-              <div className="flex-1 min-w-0">
-                <div className="text-steel-primary truncate font-medium">
+            <div className="w-full min-w-0">
+              <div className="flex items-center gap-1.5 text-xs leading-5">
+                <span className="truncate font-medium text-steel-primary">
                   {task?.name ?? 'Unknown'}
-                </div>
-                <div className="text-steel-muted text-[11px] tabular-nums">
-                  {formatTime(session.startedAt)}
-                  {session.endedAt ? ` – ${formatTime(session.endedAt)}` : ' – now'}
-                </div>
-                {session.description && (
-                  <div className="text-steel-secondary text-[11px] truncate mt-0.5">
-                    {session.description}
-                  </div>
+                </span>
+                {keys[0] && (
+                  <span className="shrink-0 font-mono text-[10px] text-steel-secondary">
+                    {keys[0]}
+                    {keys.length > 1 && ` +${keys.length - 1}`}
+                  </span>
                 )}
-              </div>
-              {canResume && (
-                <button
-                  type="button"
-                  title="Resume"
-                  aria-label="Resume"
-                  disabled={saving}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleResume(session.id)
-                  }}
-                  className="p-1 -my-1 rounded-[6px] text-steel-disabled hover:text-copper-bright hover:bg-copper/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity shrink-0 disabled:pointer-events-none"
+                {canResume && (
+                  <button
+                    type="button"
+                    title="Resume"
+                    aria-label="Resume"
+                    disabled={saving}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleResume(session.id)
+                    }}
+                    className="ml-auto p-0.5 rounded-[4px] text-steel-muted hover:text-copper-bright hover:bg-copper/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity shrink-0 disabled:pointer-events-none"
+                  >
+                    <RotateCcw size={12} />
+                  </button>
+                )}
+                <span
+                  className={`${canResume ? '' : 'ml-auto'} shrink-0 tabular-nums ${isActive ? 'text-copper-bright' : 'text-steel-secondary'}`}
                 >
-                  <RotateCcw size={13} />
-                </button>
+                  {duration}
+                </span>
+              </div>
+              {block.height >= TWO_LINES && (
+                <div className="truncate text-[11px] leading-4 text-steel-secondary">{second}</div>
               )}
-              <span className="text-steel-secondary tabular-nums text-xs shrink-0">
-                {formatHours(elapsedSeconds(session))}
-              </span>
-              {isActive && (
-                <Circle
-                  size={8}
-                  className="text-copper animate-pulse fill-current stroke-0 shrink-0"
-                />
+              {block.height >= TWO_LINES + 18 && second !== range && (
+                <div className="truncate text-[10px] leading-4 tabular-nums text-steel-muted">
+                  {range}
+                </div>
               )}
             </div>
           </div>
         )
       })}
+
+      {activeSession && blockOf.has(activeSession.id) && (
+        <div
+          className="absolute -left-1.5 right-0 border-t-[1.5px] border-copper-bright pointer-events-none"
+          style={{
+            top: blockOf.get(activeSession.id)!.top + blockOf.get(activeSession.id)!.height,
+          }}
+        >
+          <span className="absolute -left-0.5 -top-[4px] w-1.5 h-1.5 rounded-full bg-copper-bright" />
+        </div>
+      )}
 
       {selected && rules && (
         <SessionModal
