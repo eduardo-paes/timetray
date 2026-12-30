@@ -4,6 +4,7 @@ import { SettingsRepository } from '../../infrastructure/persistence/SettingsRep
 import {
   JiraClient,
   JiraWorklog,
+  ReportedWorklog,
   WorklogInput,
   mapConcurrently,
 } from '../../infrastructure/jira/JiraClient'
@@ -85,6 +86,7 @@ export class TimesheetService {
       | 'getMyWorklogs'
       | 'getReport'
       | 'getIssueSummary'
+      | 'cachedTitle'
       | 'addWorklog'
       | 'updateWorklog'
       | 'deleteWorklog'
@@ -146,16 +148,24 @@ export class TimesheetService {
     }
   }
 
-  async load(range: DateRange, tasks: Task[], isConnected: boolean): Promise<TimesheetData> {
+  async load(
+    range: DateRange,
+    tasks: Task[],
+    isConnected: boolean,
+    reportedNow?: ReportedWorklog[],
+  ): Promise<TimesheetData> {
     const tracked = await this.loadTracked(range, tasks)
     if (!isConnected) return { ...tracked, isConnected, worklogs: [], summaries: {} }
 
-    const reported = await this.jira.getReport(range.from, range.to)
+    const reported = reportedNow ?? (await this.jira.getReport(range.from, range.to))
     const summaries: Record<string, string> = {}
     for (const w of reported) summaries[w.issueKey] = w.summary
     const missing = new Set<string>()
     for (const s of tracked.suggestions) {
-      if (s.issueKey && !(s.issueKey in summaries)) missing.add(s.issueKey)
+      if (!s.issueKey || s.issueKey in summaries) continue
+      const known = this.jira.cachedTitle(s.issueKey)
+      if (known) summaries[s.issueKey] = known
+      else missing.add(s.issueKey)
     }
     const found = await mapConcurrently([...missing], async (key) => {
       // A wrong key in a session description must not hide the rest of the period

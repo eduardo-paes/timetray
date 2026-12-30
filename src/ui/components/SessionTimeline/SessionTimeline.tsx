@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react'
 import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
 import { projectOf, splitNote } from '../../../domain/session/SessionNote'
 import { useTicketTitles } from '../../hooks/useTicketTitles'
-import { TWO_LINES, layoutBlocks } from './layoutBlocks'
+import { TWO_LINES, layoutBlocks, newestFirst } from './layoutBlocks'
 import { Task } from '../../../domain/task/Task'
 import { formatHours } from '../../../shared/duration'
 import { formatTime } from '../../../shared/utils'
@@ -66,7 +66,7 @@ export function SessionTimeline({
   const titles = useTicketTitles([...details.values()].flatMap((d) => d.keys))
   const latestId = activeSession?.id ?? sessions[sessions.length - 1]?.id
   const [now, setNow] = useState(() => Date.now())
-  const layout = layoutBlocks(sessions, now)
+  const layout = newestFirst(layoutBlocks(sessions, now))
   const blockOf = new Map(layout.blocks.map((b) => [b.id, b]))
 
   useEffect(() => {
@@ -240,9 +240,7 @@ export function SessionTimeline({
       {activeSession && blockOf.has(activeSession.id) && (
         <div
           className="absolute -left-1.5 right-0 border-t-[1.5px] border-copper-bright pointer-events-none"
-          style={{
-            top: blockOf.get(activeSession.id)!.top + blockOf.get(activeSession.id)!.height,
-          }}
+          style={{ top: blockOf.get(activeSession.id)!.top }}
         >
           <span className="absolute -left-0.5 -top-[4px] w-1.5 h-1.5 rounded-full bg-copper-bright" />
         </div>

@@ -96,4 +96,44 @@ describe('JiraClient', () => {
     ])
     expect(JSON.parse(transport.mock.calls[1][2]).nextPageToken).toBe('next')
   })
+
+  it('reads worklogs from the search when it carries them all', async () => {
+    const at = (time: string) => new Date(time).toISOString().replace('Z', '+0000')
+    const transport = vi.fn(async (_method: string, path: string, _body: string | null) => {
+      if (path.endsWith('/myself')) return ok({ accountId: 'me' })
+      if (path.endsWith('/search/jql')) {
+        return ok({
+          issues: [
+            {
+              key: 'PROJ-1',
+              fields: {
+                summary: 'S',
+                worklog: {
+                  total: 2,
+                  worklogs: [
+                    worklog('a', at('2026-12-17T09:00:00')),
+                    worklog('b', at('2026-12-17T10:00:00'), 'them'),
+                  ],
+                },
+              },
+            },
+            {
+              key: 'PROJ-2',
+              fields: { summary: 'T', worklog: { total: 21, worklogs: [] } },
+            },
+          ],
+        })
+      }
+      if (path.includes('PROJ-2/worklog')) {
+        return ok({ worklogs: [worklog('c', at('2026-12-17T11:00:00'))], total: 1 })
+      }
+      throw new Error(path)
+    })
+    const client = new JiraClient(transport, async () => {})
+    const report = await client.getReport('2026-12-17', '2026-12-17')
+    expect(report.map((w) => w.id)).toEqual(['a', 'c'])
+    expect(transport.mock.calls.filter(([, path]) => path.includes('/worklog'))).toHaveLength(1)
+    expect(client.cachedReport('2026-12-17', '2026-12-17')).toEqual(report)
+    expect(client.cachedReport('2026-12-18', '2026-12-18')).toBeNull()
+  })
 })

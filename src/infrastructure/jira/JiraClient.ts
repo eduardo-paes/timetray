@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { daysFrom, isoToLocalDate, localDayBounds } from '../../shared/utils'
+import { JiraCache } from './JiraCache'
 
 const PAGE_SIZE = 100
 const MAX_ATTEMPTS = 4
@@ -74,6 +75,29 @@ interface RawWorklog {
   comment?: AdfNode
 }
 
+/** The user's own worklogs that started inside [startMs, endMs]. */
+function mine(
+  worklogs: RawWorklog[],
+  issueKey: string,
+  accountId: string,
+  startMs: number,
+  endMs: number,
+): JiraWorklog[] {
+  const found: JiraWorklog[] = []
+  for (const w of worklogs) {
+    const started = Date.parse(toStandardIso(w.started))
+    if (w.author?.accountId !== accountId || started < startMs || started > endMs) continue
+    found.push({
+      id: w.id,
+      issueKey,
+      startedAt: new Date(started).toISOString(),
+      seconds: w.timeSpentSeconds,
+      comment: adfToText(w.comment).trim() || null,
+    })
+  }
+  return found
+}
+
 function adfToText(node: AdfNode | undefined): string {
   if (!node) return ''
   if (node.type === 'hardBreak') return '\n'
@@ -124,6 +148,7 @@ export class JiraClient {
   constructor(
     private transport: Transport,
     private wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    readonly cache = new JiraCache(null),
   ) {}
 
   getAccount(): Promise<JiraAccount | null> {
@@ -132,19 +157,20 @@ export class JiraClient {
 
   async connect(site: string, email: string, token: string): Promise<JiraAccount> {
     this.accountId = null
+    this.cache.clear()
     return invoke('jira_connect', { site, email, token })
   }
 
   async disconnect(): Promise<void> {
     this.accountId = null
+    this.cache.clear()
     await invoke('jira_disconnect')
   }
 
   /** The user's own worklogs on a ticket, between two local dates (inclusive). */
   async getMyWorklogs(issueKey: string, from: string, to: string): Promise<JiraWorklog[]> {
     const accountId = await this.getAccountId()
-    const startMs = Date.parse(localDayBounds(from).start)
-    const endMs = Date.parse(localDayBounds(to).end)
+    const { startMs, endMs } = boundsOf(from, to)
     const found: JiraWorklog[] = []
 
     for (let startAt = 0; ;) {
@@ -158,17 +184,7 @@ export class JiraClient {
         'GET',
         `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog?${query}`,
       )
-      for (const w of page.worklogs) {
-        const started = Date.parse(toStandardIso(w.started))
-        if (w.author?.accountId !== accountId || started < startMs || started > endMs) continue
-        found.push({
-          id: w.id,
-          issueKey,
-          startedAt: new Date(started).toISOString(),
-          seconds: w.timeSpentSeconds,
-          comment: adfToText(w.comment).trim() || null,
-        })
-      }
+      found.push(...mine(page.worklogs, issueKey, accountId, startMs, endMs))
       startAt += page.worklogs.length
       if (page.worklogs.length === 0 || startAt >= page.total) return found
     }
@@ -205,9 +221,13 @@ export class JiraClient {
         'GET',
         `/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=summary`,
       )
+      this.cache.setTitle(issueKey, issue.fields.summary)
       return issue.fields.summary
     } catch (e) {
-      if (e instanceof JiraError && e.status === 404) return null
+      if (e instanceof JiraError && e.status === 404) {
+        this.cache.setTitle(issueKey, null)
+        return null
+      }
       throw e
     }
   }
@@ -232,38 +252,73 @@ export class JiraClient {
       }
       nextPageToken = page.nextPageToken
     } while (nextPageToken && found.length < MAX_ASSIGNED)
+    this.cache.setAssigned(found)
     return found
   }
 
   /** Everything the user logged between two local dates, oldest first. */
   async getReport(from: string, to: string): Promise<ReportedWorklog[]> {
+    const [accountId, issues] = await Promise.all([
+      this.getAccountId(),
+      this.searchWorkedOn(from, to),
+    ])
+    const { startMs, endMs } = boundsOf(from, to)
+    const perIssue = await mapConcurrently(issues, async ({ key, fields }) => {
+      const embedded = fields.worklog
+      // The search carries only the first 20 worklogs of a ticket: read the rest when cut
+      const worklogs =
+        embedded && embedded.worklogs.length >= embedded.total
+          ? mine(embedded.worklogs, key, accountId, startMs, endMs)
+          : await this.getMyWorklogs(key, from, to)
+      return worklogs.map((w) => ({
+        ...w,
+        date: isoToLocalDate(w.startedAt),
+        summary: fields.summary,
+      }))
+    })
+    const report = perIssue
+      .flat()
+      .sort(
+        (a, b) => a.startedAt.localeCompare(b.startedAt) || a.issueKey.localeCompare(b.issueKey),
+      )
+    this.cache.setReport(from, to, report)
+    return report
+  }
+
+  /** The ticket's title as last read, with no request. */
+  cachedTitle(issueKey: string): string | undefined {
+    return this.cache.title(issueKey)
+  }
+
+  /** The user's open tickets as last read, however old, or null. */
+  cachedAssignedIssues(): JiraIssue[] | null {
+    return this.cache.assignedIssues()
+  }
+
+  /** The last report read for these dates, however old, or null. */
+  cachedReport(from: string, to: string): ReportedWorklog[] | null {
+    return this.cache.report(from, to)
+  }
+
+  private async searchWorkedOn(from: string, to: string) {
     // Jira evaluates worklogDate in the profile's time zone, so search one day wider and let
-    // getMyWorklogs apply the exact local bounds.
+    // the local bounds decide
     const jql = `worklogAuthor = currentUser() AND worklogDate >= "${daysFrom(from, -1)}" AND worklogDate <= "${daysFrom(to, 1)}"`
-    const issues: Array<{ key: string; fields: { summary: string } }> = []
+    const issues: Array<{
+      key: string
+      fields: { summary: string; worklog?: { total: number; worklogs: RawWorklog[] } }
+    }> = []
     let nextPageToken: string | undefined
     do {
       const page = await this.request<{ issues: typeof issues; nextPageToken?: string }>(
         'POST',
         '/rest/api/3/search/jql',
-        { jql, fields: ['summary'], maxResults: PAGE_SIZE, nextPageToken },
+        { jql, fields: ['summary', 'worklog'], maxResults: PAGE_SIZE, nextPageToken },
       )
       issues.push(...page.issues)
       nextPageToken = page.nextPageToken
     } while (nextPageToken)
-
-    const perIssue = await mapConcurrently(issues, async ({ key, fields }) =>
-      (await this.getMyWorklogs(key, from, to)).map((w) => ({
-        ...w,
-        date: isoToLocalDate(w.startedAt),
-        summary: fields.summary,
-      })),
-    )
-    return perIssue
-      .flat()
-      .sort(
-        (a, b) => a.startedAt.localeCompare(b.startedAt) || a.issueKey.localeCompare(b.issueKey),
-      )
+    return issues
   }
 
   private toPayload({ startedAt, seconds }: WorklogInput) {
@@ -292,6 +347,13 @@ export class JiraClient {
       // A deleted worklog answers 204 with no body
       return (response.body ? JSON.parse(response.body) : undefined) as T
     }
+  }
+}
+
+function boundsOf(from: string, to: string) {
+  return {
+    startMs: Date.parse(localDayBounds(from).start),
+    endMs: Date.parse(localDayBounds(to).end),
   }
 }
 

@@ -68,6 +68,7 @@ beforeEach(() => {
       getMyWorklogs: async (key) => inJira.filter((w) => w.issueKey === key).map((w) => ({ ...w })),
       getReport: async () => inJira.map((w) => ({ ...w, date: DATE, summary: 'Login' })),
       getIssueSummary: async (key) => (key === 'PROJ-1' ? 'Login' : null),
+      cachedTitle: () => undefined,
       addWorklog: async (issueKey: string, input: WorklogInput) => {
         const id = String(nextId++)
         inJira.push({ id, issueKey, ...input })

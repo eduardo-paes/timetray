@@ -11,6 +11,7 @@ import { AppUpdater } from '../../infrastructure/updater/AppUpdater'
 import { ExchangeRateClient } from '../../infrastructure/rates/ExchangeRateClient'
 import { SettingsRepository } from '../../infrastructure/persistence/SettingsRepository'
 import { JiraClient, tauriTransport } from '../../infrastructure/jira/JiraClient'
+import { JiraCache } from '../../infrastructure/jira/JiraCache'
 import { nowIso } from '../../shared/utils'
 
 export interface AppServices {
@@ -38,7 +39,7 @@ export async function initializeApp(): Promise<AppServices> {
 
   const updateService = new UpdateService(new AppUpdater(), settingsRepo)
 
-  const jiraClient = new JiraClient(tauriTransport)
+  const jiraClient = new JiraClient(tauriTransport, undefined, new JiraCache())
   const timesheetService = new TimesheetService(
     sessionRepo,
     new WorklogRepository(db),

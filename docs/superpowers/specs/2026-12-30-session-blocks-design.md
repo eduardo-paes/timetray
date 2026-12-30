@@ -8,7 +8,7 @@ where the task, tickets, note and times are changed.
 
 ## Goals
 
-- Blocks sized by duration, in time order from top to bottom, under an hour ruler.
+- Blocks sized by duration, newest on top, under an hour ruler read from the bottom up.
 - Every block easy to click, however short the session.
 - A long day without tracking (lunch) does not turn into scrolling.
 

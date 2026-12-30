@@ -117,8 +117,12 @@ export function BalancePanel({ onOpenDay, onOpenSettings, onClose }: Props) {
     }
 
     async function load() {
+      // The last copy read shows while Jira answers
+      const saved = jiraClient.cachedReport(range.from, range.to)
+      if (saved) setReport({ period, isConnected: true, entries: saved, error: null })
       const found = await read(range)
       if (isStale) return
+      if (saved && found.error) return
       setReport(found)
       if (!found.isConnected || found.error) return
       // Only a comparison, so it must not delay the period the user asked for

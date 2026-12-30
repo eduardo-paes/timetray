@@ -153,11 +153,14 @@ export function TimesheetPanel(props: Props) {
         <div className="ml-auto flex items-center gap-1">
           <button
             onClick={sheet.reload}
-            disabled={sheet.isLoading || sheet.bulk !== null}
+            disabled={sheet.isLoading || sheet.isRefreshing || sheet.bulk !== null}
             title="Read the period again from Jira"
             className={toolCls}
           >
-            <RefreshCw size={13} className={sheet.isLoading ? 'animate-spin' : ''} />
+            <RefreshCw
+              size={13}
+              className={sheet.isLoading || sheet.isRefreshing ? 'animate-spin' : ''}
+            />
             Reload
           </button>
           {identity && !isIdentified ? (

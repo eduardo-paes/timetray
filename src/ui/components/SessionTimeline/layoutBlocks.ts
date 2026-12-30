@@ -60,3 +60,14 @@ export function layoutBlocks(sessions: WorkSession[], now: number): BlockLayout 
   layout.height = y
   return layout
 }
+
+/** The same ruler read from the bottom up, so the latest session sits on top. */
+export function newestFirst(layout: BlockLayout): BlockLayout {
+  const { height } = layout
+  return {
+    blocks: layout.blocks.map((b) => ({ ...b, top: height - b.top - b.height })),
+    gaps: layout.gaps.map((g) => ({ ...g, top: height - g.top - g.height })),
+    hours: layout.hours.map((h) => ({ ...h, top: height - h.top })),
+    height,
+  }
+}

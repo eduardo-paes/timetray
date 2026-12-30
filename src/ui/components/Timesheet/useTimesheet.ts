@@ -48,6 +48,7 @@ export function useTimesheet(range: DateRange) {
   const [loadedRange, setLoadedRange] = useState<DateRange | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
+  const [isRefreshing, setRefreshing] = useState(false)
   const [order, setOrder] = useState<string[]>([])
   const [added, setAdded] = useState<string[]>([])
   const [targets, setTargets] = useState<Record<string, string>>({})
@@ -66,18 +67,28 @@ export function useTimesheet(range: DateRange) {
   useEffect(() => {
     let isStale = false
     ;(async () => {
+      let isShown = false
       try {
         const isConnected = (await jiraClient.getAccount()) !== null
+        const saved = isConnected ? jiraClient.cachedReport(range.from, range.to) : null
+        if (saved) {
+          // The last copy shows at once; writes still check Jira, so editing it stays safe
+          const quick = await timesheetService.load(range, tasks, true, saved)
+          if (isStale) return
+          show(quick)
+          isShown = true
+          setRefreshing(true)
+        }
         const loaded = await timesheetService.load(range, tasks, isConnected)
         if (isStale) return
-        fresh.current.clear()
-        setOrder([])
-        setStatuses({})
-        setData(loaded)
-        setLoadedRange(range)
+        if (isShown) setData((d) => keepWritten(loaded, d))
+        else show(loaded)
         setError(null)
       } catch (e) {
-        if (!isStale) setError(messageOf(e))
+        if (isStale) return
+        setError(isShown ? `Showing the last copy read. ${messageOf(e)}` : messageOf(e))
+      } finally {
+        if (!isStale) setRefreshing(false)
       }
     })()
     return () => {
@@ -86,6 +97,35 @@ export function useTimesheet(range: DateRange) {
     // Tasks are read again with the tracked time below; reloading Jira for them is not needed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, reloadCount, jiraClient, timesheetService])
+
+  function show(loaded: TimesheetData) {
+    fresh.current.clear()
+    setOrder([])
+    setStatuses({})
+    setData(loaded)
+    setLoadedRange(range)
+    setError(null)
+  }
+
+  /** The fresh read, except cells written while it was on its way: those are newer. */
+  function keepWritten(loaded: TimesheetData, current: TimesheetData | null): TimesheetData {
+    const summaries = { ...current?.summaries, ...loaded.summaries }
+    if (fresh.current.size === 0) return { ...loaded, summaries }
+    const written = new Set(fresh.current.keys())
+    const dates = new Set([...written].map((key) => key.slice(key.indexOf('|') + 1)))
+    return {
+      ...loaded,
+      summaries,
+      worklogs: [
+        ...loaded.worklogs.filter((w) => !written.has(lockKey(w.issueKey, w.date))),
+        ...[...fresh.current.values()].flat(),
+      ],
+      links: [
+        ...loaded.links.filter((l) => !dates.has(l.date)),
+        ...(current?.links ?? []).filter((l) => dates.has(l.date)),
+      ],
+    }
+  }
 
   // A session that ends adds tracked time; Jira does not change, so only read the sessions
   useEffect(() => {
@@ -366,6 +406,7 @@ export function useTimesheet(range: DateRange) {
     dates,
     error,
     isLoading: !isCurrent && !error,
+    isRefreshing,
     statuses,
     targets,
     setTarget: (label: string, text: string) => setTargets((t) => ({ ...t, [label]: text })),

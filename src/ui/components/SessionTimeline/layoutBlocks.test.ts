@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { WorkSession } from '../../../domain/session/WorkSession'
-import { MIN_BLOCK, layoutBlocks } from './layoutBlocks'
+import { MIN_BLOCK, layoutBlocks, newestFirst } from './layoutBlocks'
 
 const at = (hm: string) => new Date(`2026-12-30T${hm}:00`).toISOString()
 let n = 0
@@ -66,5 +66,23 @@ describe('layoutBlocks', () => {
   it('never draws overlapping sessions on top of each other', () => {
     const { blocks } = layoutBlocks([session('09:00', '09:30'), session('09:20', '09:40')], now)
     expect(blocks[1].top).toBe(72)
+  })
+})
+
+describe('newestFirst', () => {
+  it('puts the latest session on top and the first hour at the bottom', () => {
+    const { blocks, gaps, hours, height } = newestFirst(
+      layoutBlocks([session('09:00', '10:30'), session('12:18', '12:48')], now),
+    )
+    expect(height).toBe(328)
+    expect(blocks.map((b) => [b.top, b.height])).toEqual([
+      [112, 216],
+      [0, 72],
+    ])
+    expect(gaps).toEqual([{ top: 72, height: 40, seconds: 6480 }])
+    expect(hours.map((h) => [h.label, h.top])).toEqual([
+      ['09:00', 328],
+      ['10:00', 184],
+    ])
   })
 })
