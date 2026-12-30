@@ -12,10 +12,13 @@ interface Props {
   error: string | null
   /** Reads the title of a ticket that is not among the user's, or null when Jira has none. */
   lookup: (key: string) => Promise<string | null>
+  /** One ticket at most: picking another replaces it. */
+  single?: boolean
   disabled?: boolean
 }
 
-export function TicketPicker({ selected, onChange, issues, error, lookup, disabled }: Props) {
+export function TicketPicker(props: Props) {
+  const { selected, onChange, issues, error, lookup, single, disabled } = props
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
@@ -60,7 +63,12 @@ export function TicketPicker({ selected, onChange, issues, error, lookup, disabl
   const active = Math.min(highlight, Math.max(options.length - 1, 0))
 
   function toggle(key: string) {
-    onChange(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key])
+    if (single) {
+      onChange(selected.includes(key) ? [] : [key])
+      setIsOpen(false)
+    } else {
+      onChange(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key])
+    }
     setQuery('')
     setHighlight(0)
     inputRef.current?.focus()
@@ -128,7 +136,13 @@ export function TicketPicker({ selected, onChange, issues, error, lookup, disabl
             aria-activedescendant={isOpen && options[active] ? `${listId}-${active}` : undefined}
             value={query}
             disabled={disabled}
-            placeholder={selected.length ? 'Add another…' : 'Search your tickets or type a key'}
+            placeholder={
+              selected.length === 0
+                ? 'Search your tickets or type a key'
+                : single
+                  ? 'Search to change it…'
+                  : 'Add another…'
+            }
             onFocus={() => setIsOpen(true)}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -153,7 +167,7 @@ export function TicketPicker({ selected, onChange, issues, error, lookup, disabl
         <ul
           id={listId}
           role="listbox"
-          aria-multiselectable="true"
+          aria-multiselectable={!single}
           className="ticket-menu absolute z-10 left-0 right-0 mt-1.5 max-h-64 overflow-y-auto py-1 rounded-[10px] border border-obs-500 bg-obs-800 shadow-2xl"
         >
           {options.map((option, i) => {
@@ -172,7 +186,7 @@ export function TicketPicker({ selected, onChange, issues, error, lookup, disabl
                 }`}
               >
                 <span
-                  className={`flex items-center justify-center w-4 h-4 rounded-[4px] border shrink-0 transition-colors ${
+                  className={`flex items-center justify-center w-4 h-4 ${single ? 'rounded-full' : 'rounded-[4px]'} border shrink-0 transition-colors ${
                     isChecked ? 'bg-copper border-copper text-obs-950' : 'border-steel-disabled'
                   }`}
                 >

@@ -50,7 +50,7 @@ function TaskListItem({
     <li
       className={`
         task-hover group flex items-center gap-2 px-3 py-2 rounded-[10px]
-        select-none
+        select-none ${showMenu ? 'z-20' : ''}
         ${
           task.enabled
             ? isActive

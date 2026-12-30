@@ -92,7 +92,7 @@ export function SessionTimeline({
   }
 
   return (
-    <div className="space-y-1 overflow-y-auto">
+    <div className="space-y-1">
       {[...sessions].reverse().map((session) => {
         const task = taskMap.get(session.taskId)
         const isActive = session.id === activeSession?.id

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SettingsPanel } from '../../components/Settings/SettingsPanel'
 import { TimesheetKind, TimesheetPanel } from '../../components/Timesheet/TimesheetPanel'
 import { BalancePanel } from '../../components/Balance/BalancePanel'
@@ -6,7 +6,8 @@ import { useAppStore } from '../../../app/store/appStore'
 import { useServices } from '../../../app/providers/AppProvider'
 import { SidebarLeft, View } from './SidebarLeft'
 import { SidebarRight } from './SidebarRight'
-import { TaskForm } from '../../components/TaskForm/TaskForm'
+import { TaskData, TaskForm } from '../../components/TaskForm/TaskForm'
+import { TaskRule } from '../../../domain/timesheet/Timesheet'
 import { UpdateDialog } from '../../components/Update/UpdateDialog'
 import { useUpdateCheck } from '../../hooks/useUpdateCheck'
 import { useTimer } from '../../hooks/useTimer'
@@ -21,11 +22,12 @@ import { buildDaySummary } from '../../../domain/summary/DaySummary'
 
 export function DashboardLayout() {
   const store = useAppStore()
-  const { taskService, sessionService } = useServices()
+  const { taskService, sessionService, timesheetService } = useServices()
   const elapsed = useTimer()
   useUpdateCheck()
   const [isUpdateOpen, setIsUpdateOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | 'new' | null>(null)
+  const closeTaskForm = useCallback(() => setEditingTask(null), [])
   const [view, setView] = useState<View>('home')
   const [timesheetKind, setTimesheetKind] = useState<TimesheetKind>('week')
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
@@ -96,14 +98,12 @@ export function DashboardLayout() {
     store.setActiveSession(null)
   }
 
-  async function handleCreateTask(data: { name: string; color: string }) {
-    const task = await taskService.createTask(data)
-    store.upsertTask(task)
-    setEditingTask(null)
-  }
-
-  async function handleUpdateTask(id: string, data: { name: string; color: string }) {
-    const task = await taskService.updateTask(id, data)
+  async function handleSaveTask(data: TaskData, rule: TaskRule) {
+    const task =
+      editingTask === 'new' || !editingTask
+        ? await taskService.createTask(data)
+        : await taskService.updateTask(editingTask.id, data)
+    await timesheetService.setTaskRule(task.id, rule, store.tasks)
     store.upsertTask(task)
     setEditingTask(null)
   }
@@ -248,7 +248,6 @@ export function DashboardLayout() {
                     ? (store.daySessions[store.daySessions.length - 1] ?? null)
                     : null
                 }
-                onSwitch={handleSwitchTask}
                 onStop={handleStopTracking}
                 onResume={handleResumeSession}
                 onChangeNote={(id, description) => handleUpdateSession(id, { description })}
@@ -284,23 +283,12 @@ export function DashboardLayout() {
         <UpdateDialog update={store.availableUpdate} onClose={() => setIsUpdateOpen(false)} />
       )}
 
-      {/* Task form modal */}
       {editingTask && (
-        <div
-          className="fixed inset-0 bg-obs-950/80 flex items-center justify-center z-50 p-4"
-          onClick={(e) => e.target === e.currentTarget && setEditingTask(null)}
-        >
-          <div className="w-96">
-            <TaskForm
-              initial={editingTask === 'new' ? undefined : editingTask}
-              onSave={async (data) => {
-                if (editingTask === 'new') await handleCreateTask(data)
-                else await handleUpdateTask(editingTask.id, data)
-              }}
-              onCancel={() => setEditingTask(null)}
-            />
-          </div>
-        </div>
+        <TaskForm
+          initial={editingTask === 'new' ? undefined : editingTask}
+          onSave={handleSaveTask}
+          onCancel={closeTaskForm}
+        />
       )}
     </div>
   )

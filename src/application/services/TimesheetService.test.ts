@@ -171,4 +171,13 @@ describe('TimesheetService', () => {
     await service.addTicketProjects(['PROJ-2', 'OPS-7', 'OPS-8'], tasks)
     expect((await service.getRules(tasks)).ticketProjects).toEqual(['PROJ', 'OPS'])
   })
+
+  it("saves one task's rule and the general rules without losing the other", async () => {
+    await service.setTaskRule('t', { kind: 'issue', issueKey: 'PROJ-9' }, tasks)
+    await service.saveGeneralRules({ generalKey: 'OPS-1', ticketProjects: ['PROJ', 'OPS'] }, tasks)
+    const rules = await service.getRules(tasks)
+    expect(rules.tasks.t).toEqual({ kind: 'issue', issueKey: 'PROJ-9' })
+    expect(rules.generalKey).toBe('OPS-1')
+    expect(rules.ticketProjects).toEqual(['PROJ', 'OPS'])
+  })
 })

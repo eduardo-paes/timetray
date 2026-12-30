@@ -125,7 +125,7 @@ body {
     box-shadow 260ms ease;
 }
 .task-hover:hover {
-  transform: translateX(3px) scale(1.025);
+  transform: scale(1.02);
   box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--task-color) 70%, transparent);
 }
 .task-hover:hover::before {
@@ -137,7 +137,7 @@ body {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--task-color) 25%, transparent);
 }
 .task-hover:active {
-  transform: translateX(3px) scale(0.99);
+  transform: scale(0.99);
   transition-duration: 80ms;
 }
 .task-hover[aria-disabled='true']:hover {

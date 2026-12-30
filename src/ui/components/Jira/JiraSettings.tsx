@@ -4,7 +4,6 @@ import { useAppStore } from '../../../app/store/appStore'
 import { JiraAccount } from '../../../infrastructure/jira/JiraClient'
 import { ReportIdentity } from '../../../domain/timesheet/Report'
 import {
-  TaskRule,
   TimesheetRules,
   normalizeIssueKey,
   parseProjects,
@@ -133,17 +132,11 @@ function Rules() {
     setMessage(null)
   }
 
-  function changeTask(taskId: string, rule: TaskRule) {
-    change({ ...rules!, tasks: { ...rules!.tasks, [taskId]: rule } })
-  }
-
-  const isValid =
-    (rules.generalKey === '' || normalizeIssueKey(rules.generalKey) !== null) &&
-    Object.values(rules.tasks).every((r) => r.kind !== 'issue' || normalizeIssueKey(r.issueKey))
+  const isValid = rules.generalKey === '' || normalizeIssueKey(rules.generalKey) !== null
 
   async function handleSave() {
     try {
-      await timesheetService.saveRules(rules!)
+      await timesheetService.saveGeneralRules(rules!, tasks)
       setMessage('Saved')
     } catch (e) {
       setMessage(String(e))
@@ -170,50 +163,13 @@ function Rules() {
           className={`${inputCls} w-28 font-mono`}
         />
       </label>
-      {tasks.map((task) => {
-        const rule = rules.tasks[task.id] ?? { kind: 'general' }
-        return (
-          <div key={task.id} className="flex items-center gap-2">
-            <span
-              className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: task.color ?? '#7B8794' }}
-            />
-            <span className="flex-1">{task.name}</span>
-            {rule.kind === 'issue' && (
-              <input
-                aria-label={`Ticket for ${task.name}`}
-                placeholder="PROJ-123"
-                value={rule.issueKey}
-                onChange={(e) =>
-                  changeTask(task.id, {
-                    kind: 'issue',
-                    issueKey: e.target.value.trim().toUpperCase(),
-                  })
-                }
-                className={`${inputCls} w-28 font-mono`}
-              />
-            )}
-            <select
-              aria-label={`Rule for ${task.name}`}
-              value={rule.kind}
-              onChange={(e) => {
-                const kind = e.target.value as TaskRule['kind']
-                changeTask(task.id, kind === 'issue' ? { kind, issueKey: '' } : { kind })
-              }}
-              className={`${inputCls} w-36`}
-            >
-              <option value="general">General ticket</option>
-              <option value="issue">Specific ticket</option>
-              <option value="ask">Ask for a ticket</option>
-              <option value="skip">Never log</option>
-            </select>
-          </div>
-        )
-      })}
+      <p className="text-[10px] text-steel-muted">
+        Where each task's time goes is set in its Edit dialog, from the task list.
+      </p>
       <div className="flex items-center justify-end gap-3">
         <span className="text-steel-muted">{message}</span>
         <button onClick={handleSave} disabled={!isValid} className={buttonCls}>
-          Save rules
+          Save
         </button>
       </div>
     </div>

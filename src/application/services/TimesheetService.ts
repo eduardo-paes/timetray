@@ -10,7 +10,7 @@ import {
 import { Task } from '../../domain/task/Task'
 import { WorkSession } from '../../domain/session/WorkSession'
 import { DateRange } from '../../domain/balance/Period'
-import { TimesheetRules, parseRules } from '../../domain/timesheet/Timesheet'
+import { TaskRule, TimesheetRules, parseRules } from '../../domain/timesheet/Timesheet'
 import { ReportIdentity } from '../../domain/timesheet/Report'
 import { Suggestion, Worklog, WorklogLink, buildSuggestions } from '../../domain/timesheet/Grid'
 import { projectOf } from '../../domain/session/SessionNote'
@@ -97,6 +97,21 @@ export class TimesheetService {
 
   async saveRules(rules: TimesheetRules): Promise<void> {
     await this.settingsRepo.set(RULES_KEY, JSON.stringify(rules))
+  }
+
+  /** Saves one task's rule over the latest rules, so edits made elsewhere are kept. */
+  async setTaskRule(taskId: string, rule: TaskRule, tasks: Task[]): Promise<void> {
+    const rules = await this.getRules(tasks)
+    await this.saveRules({ ...rules, tasks: { ...rules.tasks, [taskId]: rule } })
+  }
+
+  /** Saves what applies to every task, keeping each task's own rule. */
+  async saveGeneralRules(
+    { generalKey, ticketProjects }: Pick<TimesheetRules, 'generalKey' | 'ticketProjects'>,
+    tasks: Task[],
+  ): Promise<void> {
+    const rules = await this.getRules(tasks)
+    await this.saveRules({ ...rules, generalKey, ticketProjects })
   }
 
   /** Teaches the timesheet the projects of tickets picked for a session, so it finds them. */

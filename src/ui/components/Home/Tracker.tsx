@@ -12,7 +12,6 @@ interface Props {
   elapsed: number
   /** Offered with one click while nothing is tracked. */
   lastSession: WorkSession | null
-  onSwitch: (taskId: string) => void
   onStop: () => void
   onResume: (sessionId: string) => void
   onChangeNote: (sessionId: string, note: string | null) => Promise<void>
@@ -61,7 +60,11 @@ export function Tracker(props: Props) {
               <h2 className="text-2xl font-semibold tracking-tight text-steel-primary">
                 Ready when you are
               </h2>
-              <p className="mt-1 text-sm text-steel-muted">Pick a task to start the timer.</p>
+              <p className="mt-1 text-sm text-steel-muted">
+                {tasks.some((t) => t.enabled)
+                  ? 'Pick a task in the sidebar to start the timer.'
+                  : 'Create a task in the sidebar to start the timer.'}
+              </p>
             </>
           )}
         </div>
@@ -101,39 +104,6 @@ export function Tracker(props: Props) {
               </span>
             </button>
           )
-        )}
-      </div>
-
-      <div
-        role="group"
-        aria-label="Switch task"
-        className="flex flex-wrap gap-2 px-6 py-3 border-t border-steel-primary/8 bg-obs-950/40"
-      >
-        {tasks
-          .filter((t) => t.enabled)
-          .map((task) => {
-            const isActive = task.id === activeSession?.taskId
-            return (
-              <button
-                key={task.id}
-                onClick={() => !isActive && props.onSwitch(task.id)}
-                aria-pressed={isActive}
-                className={`flex items-center gap-2 max-w-56 px-3 py-1.5 rounded-full text-sm border transition-colors ${
-                  isActive
-                    ? 'bg-steel-primary/10 border-steel-primary/25 text-steel-primary cursor-default'
-                    : 'bg-obs-800 border-obs-500 text-steel-secondary hover:text-steel-primary hover:border-steel-disabled'
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: task.color ?? DEFAULT_COLOR }}
-                />
-                <span className="truncate">{task.name}</span>
-              </button>
-            )
-          })}
-        {tasks.every((t) => !t.enabled) && (
-          <p className="text-xs text-steel-muted">Create a task in the sidebar first.</p>
         )}
       </div>
     </section>

@@ -61,7 +61,8 @@ export function SidebarLeft(props: Props) {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      {/* The padding leaves room for the hover zoom, so it never adds a horizontal scrollbar */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden -mx-2 px-2 py-1">
         <TaskList
           tasks={props.tasks}
           activeTaskId={props.activeTaskId}
