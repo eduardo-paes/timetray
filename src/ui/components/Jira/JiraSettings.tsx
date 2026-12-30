@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useServices } from '../../../app/providers/AppProvider'
-import { useAppStore } from '../../../app/store/appStore'
 import { JiraAccount } from '../../../infrastructure/jira/JiraClient'
 import { ReportIdentity } from '../../../domain/timesheet/Report'
-import {
-  TimesheetRules,
-  normalizeIssueKey,
-  parseProjects,
-} from '../../../domain/timesheet/Timesheet'
 import { buttonCls, cardCls, inputCls, rowCardCls } from '../Settings/fieldStyles'
 
 function Account() {
@@ -112,70 +106,6 @@ function Account() {
   )
 }
 
-function Rules() {
-  const { timesheetService } = useServices()
-  const tasks = useAppStore((s) => s.tasks)
-  const [rules, setRules] = useState<TimesheetRules | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
-
-  useEffect(() => {
-    timesheetService
-      .getRules(tasks)
-      .then(setRules)
-      .catch((e) => setMessage(String(e)))
-  }, [timesheetService, tasks])
-
-  if (!rules) return message && <p className="text-[10px] text-red-400">{message}</p>
-
-  function change(next: TimesheetRules) {
-    setRules(next)
-    setMessage(null)
-  }
-
-  const isValid = rules.generalKey === '' || normalizeIssueKey(rules.generalKey) !== null
-
-  async function handleSave() {
-    try {
-      await timesheetService.saveGeneralRules(rules!, tasks)
-      setMessage('Saved')
-    } catch (e) {
-      setMessage(String(e))
-    }
-  }
-
-  return (
-    <div className={`${cardCls} text-xs text-steel-secondary`}>
-      <label className="flex items-center justify-between">
-        Projects to recognise in descriptions
-        <input
-          defaultValue={rules.ticketProjects.join(', ')}
-          placeholder="PROJ"
-          onChange={(e) => change({ ...rules, ticketProjects: parseProjects(e.target.value) })}
-          className={`${inputCls} w-28 font-mono`}
-        />
-      </label>
-      <label className="flex items-center justify-between">
-        General ticket
-        <input
-          placeholder="PROJ-123"
-          value={rules.generalKey}
-          onChange={(e) => change({ ...rules, generalKey: e.target.value.trim().toUpperCase() })}
-          className={`${inputCls} w-28 font-mono`}
-        />
-      </label>
-      <p className="text-[10px] text-steel-muted">
-        Where each task's time goes is set in its Edit dialog, from the task list.
-      </p>
-      <div className="flex items-center justify-end gap-3">
-        <span className="text-steel-muted">{message}</span>
-        <button onClick={handleSave} disabled={!isValid} className={buttonCls}>
-          Save
-        </button>
-      </div>
-    </div>
-  )
-}
-
 function Identity() {
   const { timesheetService } = useServices()
   const [identity, setIdentity] = useState<ReportIdentity | null>(null)
@@ -244,7 +174,6 @@ export function JiraSettings() {
       <div className="space-y-2">
         <Account />
         <Identity />
-        <Rules />
       </div>
     </section>
   )

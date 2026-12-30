@@ -4,10 +4,7 @@ import { WorkSession, elapsedSeconds } from '../session/WorkSession'
 const QUARTER = 15 * 60
 
 export type TaskRule =
-  | { kind: 'general' }
-  | { kind: 'issue'; issueKey: string }
-  | { kind: 'ask' }
-  | { kind: 'skip' }
+  { kind: 'general' } | { kind: 'issue'; issueKey: string } | { kind: 'ask' } | { kind: 'skip' }
 
 export interface TimesheetRules {
   /** Empty until set: time without a destination then asks for a ticket. */
@@ -70,11 +67,6 @@ export function parseRules(json: string | undefined, tasks: Task[]): TimesheetRu
 export function normalizeIssueKey(input: string): string | null {
   const key = input.trim().toUpperCase()
   return /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : null
-}
-
-export function parseProjects(input: string): string[] {
-  const names = input.toUpperCase().split(/[\s,]+/)
-  return [...new Set(names.filter((name) => /^[A-Z][A-Z0-9_]*$/.test(name)))]
 }
 
 export function roundToQuarter(seconds: number): number {

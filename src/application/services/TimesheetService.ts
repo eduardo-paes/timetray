@@ -102,26 +102,21 @@ export class TimesheetService {
   /** Saves one task's rule over the latest rules, so edits made elsewhere are kept. */
   async setTaskRule(taskId: string, rule: TaskRule, tasks: Task[]): Promise<void> {
     const rules = await this.getRules(tasks)
-    await this.saveRules({ ...rules, tasks: { ...rules.tasks, [taskId]: rule } })
+    const keys = rule.kind === 'issue' ? [rule.issueKey] : []
+    await this.saveRules(learn({ ...rules, tasks: { ...rules.tasks, [taskId]: rule } }, keys))
   }
 
-  /** Saves what applies to every task, keeping each task's own rule. */
-  async saveGeneralRules(
-    { generalKey, ticketProjects }: Pick<TimesheetRules, 'generalKey' | 'ticketProjects'>,
-    tasks: Task[],
-  ): Promise<void> {
+  /** The ticket shared by every task set to the general ticket. */
+  async setGeneralKey(generalKey: string, tasks: Task[]): Promise<void> {
     const rules = await this.getRules(tasks)
-    await this.saveRules({ ...rules, generalKey, ticketProjects })
+    await this.saveRules(learn({ ...rules, generalKey }, generalKey ? [generalKey] : []))
   }
 
   /** Teaches the timesheet the projects of tickets picked for a session, so it finds them. */
   async addTicketProjects(issueKeys: string[], tasks: Task[]): Promise<void> {
     const rules = await this.getRules(tasks)
-    const missing = [...new Set(issueKeys.map(projectOf))].filter(
-      (p) => !rules.ticketProjects.includes(p),
-    )
-    if (missing.length === 0) return
-    await this.saveRules({ ...rules, ticketProjects: [...rules.ticketProjects, ...missing] })
+    const learned = learn(rules, issueKeys)
+    if (learned !== rules) await this.saveRules(learned)
   }
 
   async getReportIdentity(): Promise<ReportIdentity> {
@@ -298,4 +293,14 @@ export class TimesheetService {
     const links = await this.worklogRepo.findByDate(date)
     return { issueKey, date, worklogs: worklogs.map(toWorklog), links }
   }
+}
+
+// Keys are only recognised in session notes for known projects, so "UTF-8" is never a ticket.
+// Every ticket picked anywhere in the app teaches its project.
+function learn(rules: TimesheetRules, issueKeys: string[]): TimesheetRules {
+  const missing = [...new Set(issueKeys.map(projectOf))].filter(
+    (p) => p && !rules.ticketProjects.includes(p),
+  )
+  if (missing.length === 0) return rules
+  return { ...rules, ticketProjects: [...rules.ticketProjects, ...missing] }
 }

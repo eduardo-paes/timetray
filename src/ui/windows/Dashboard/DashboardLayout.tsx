@@ -98,11 +98,12 @@ export function DashboardLayout() {
     store.setActiveSession(null)
   }
 
-  async function handleSaveTask(data: TaskData, rule: TaskRule) {
+  async function handleSaveTask(data: TaskData, rule: TaskRule, generalKey?: string) {
     const task =
       editingTask === 'new' || !editingTask
         ? await taskService.createTask(data)
         : await taskService.updateTask(editingTask.id, data)
+    if (generalKey !== undefined) await timesheetService.setGeneralKey(generalKey, store.tasks)
     await timesheetService.setTaskRule(task.id, rule, store.tasks)
     store.upsertTask(task)
     setEditingTask(null)

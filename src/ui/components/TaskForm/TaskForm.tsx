@@ -31,7 +31,8 @@ export interface TaskData {
 
 interface Props {
   initial?: Task
-  onSave: (data: TaskData, rule: TaskRule) => Promise<void>
+  /** The general ticket is passed only when it was changed: it is shared by every task. */
+  onSave: (data: TaskData, rule: TaskRule, generalKey?: string) => Promise<void>
   onCancel: () => void
 }
 
@@ -44,6 +45,7 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
   const [color, setColor] = useState(initial?.color ?? PRESET_COLORS[5])
   // Null until the saved rule is read, so it never overwrites what the user picked
   const [rule, setRule] = useState<TaskRule | null>(null)
+  const [generalKey, setGeneralKey] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const lookup = useCallback((key: string) => jiraClient.getIssueSummary(key), [jiraClient])
@@ -54,6 +56,7 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
       if (isStale) return
       setRules(loaded)
       setRule((r) => r ?? (initial && loaded.tasks[initial.id]) ?? { kind: 'general' })
+      setGeneralKey((k) => k ?? loaded.generalKey)
     })
     return () => {
       isStale = true
@@ -69,16 +72,28 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
   }, [onCancel])
 
   const shown = rule ?? { kind: 'general' }
-  const needsTicket = shown.kind === 'issue' && !shown.issueKey
+  const general = generalKey ?? ''
+  const needsTicket =
+    (shown.kind === 'issue' && !shown.issueKey) || (shown.kind === 'general' && !general)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return setError('Give the task a name.')
-    if (needsTicket) return setError('Pick the ticket this task logs to.')
+    if (needsTicket) {
+      return setError(
+        shown.kind === 'general'
+          ? 'Pick the general ticket.'
+          : 'Pick the ticket this task logs to.',
+      )
+    }
     setSaving(true)
     setError(null)
     try {
-      await onSave({ name: name.trim(), color }, shown)
+      await onSave(
+        { name: name.trim(), color },
+        shown,
+        general !== rules?.generalKey ? general : undefined,
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setSaving(false)
@@ -94,9 +109,7 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
     {
       kind: 'general',
       label: 'General ticket',
-      hint: rules?.generalKey
-        ? `Goes to ${rules.generalKey}`
-        : 'Not set yet: choose it in Settings',
+      hint: general ? `Goes to ${general}` : 'Shared by tasks without their own',
       icon: Layers,
     },
     { kind: 'issue', label: 'Its own ticket', hint: 'Always the same ticket', icon: Ticket },
@@ -228,13 +241,23 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
                 )
               })}
             </div>
-            {shown.kind === 'issue' && (
+            {(shown.kind === 'issue' || shown.kind === 'general') && (
               <div className="session-modal-section mt-3">
                 <TicketPicker
+                  key={shown.kind}
                   single
-                  selected={shown.issueKey ? [shown.issueKey] : []}
+                  selected={
+                    shown.kind === 'issue'
+                      ? shown.issueKey
+                        ? [shown.issueKey]
+                        : []
+                      : general
+                        ? [general]
+                        : []
+                  }
                   onChange={([key]) => {
-                    setRule({ kind: 'issue', issueKey: key ?? '' })
+                    if (shown.kind === 'issue') setRule({ kind: 'issue', issueKey: key ?? '' })
+                    else setGeneralKey(key ?? '')
                     setError(null)
                   }}
                   issues={tickets?.issues ?? (tickets ? [] : null)}
@@ -246,6 +269,11 @@ export function TaskForm({ initial, onSave, onCancel }: Props) {
                   lookup={lookup}
                   disabled={saving}
                 />
+                {shown.kind === 'general' && (
+                  <p className="mt-1.5 text-xs text-steel-muted">
+                    Shared by every task set to the general ticket. Changing it changes theirs too.
+                  </p>
+                )}
               </div>
             )}
           </fieldset>

@@ -5,7 +5,6 @@ import {
   TimesheetRules,
   buildTimesheet,
   defaultRules,
-  parseProjects,
   parseRules,
   roundToQuarter,
 } from './Timesheet'
@@ -137,12 +136,6 @@ describe('without a general ticket', () => {
     )
     expect(entries.map((e) => [e.issueKey, e.seconds / 60])).toEqual([['PROJ-2', 60]])
     expect(unassigned.map((u) => [u.label, u.rawSeconds / 60])).toEqual([['PR Review', 30]])
-  })
-})
-
-describe('parseProjects', () => {
-  it('reads a comma separated list and drops invalid names', () => {
-    expect(parseProjects('abc, OPS2 ,, (.*), ABC')).toEqual(['ABC', 'OPS2'])
   })
 })
 

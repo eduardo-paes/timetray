@@ -1,6 +1,11 @@
-import { CSSProperties, useState } from 'react'
+import { CSSProperties, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MoreHorizontal } from 'lucide-react'
 import { Task } from '../../../domain/task/Task'
+
+const MENU_HEIGHT = 110
+const itemCls =
+  'w-full text-left px-3 py-1.5 text-xs text-steel-secondary hover:bg-obs-700 hover:text-steel-primary'
 
 interface Props {
   tasks: Task[]
@@ -44,13 +49,56 @@ function TaskListItem({
   onToggle: () => void
   onDelete: () => void
 }) {
-  const [showMenu, setShowMenu] = useState(false)
+  const [menuAt, setMenuAt] = useState<CSSProperties | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const showMenu = menuAt !== null
+
+  useEffect(() => {
+    if (!showMenu) return
+    const close = () => setMenuAt(null)
+    function onMouseDown(e: MouseEvent) {
+      const target = e.target as Node
+      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) close()
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') close()
+    }
+    document.addEventListener('mousedown', onMouseDown)
+    document.addEventListener('keydown', onKeyDown)
+    // The menu is placed once, so it would drift away from its row
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown)
+      document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [showMenu])
+
+  function toggleMenu() {
+    if (showMenu) return setMenuAt(null)
+    const rect = buttonRef.current!.getBoundingClientRect()
+    const right = window.innerWidth - rect.right
+    // Open upwards near the bottom of the window, where it would not fit
+    setMenuAt(
+      rect.bottom + MENU_HEIGHT > window.innerHeight
+        ? { right, bottom: window.innerHeight - rect.top + 4 }
+        : { right, top: rect.bottom + 4 },
+    )
+  }
+
+  function choose(action: () => void) {
+    setMenuAt(null)
+    action()
+  }
 
   return (
     <li
       className={`
         task-hover group flex items-center gap-2 px-3 py-2 rounded-[10px]
-        select-none ${showMenu ? 'z-20' : ''}
+        select-none
         ${
           task.enabled
             ? isActive
@@ -68,56 +116,51 @@ function TaskListItem({
 
       {isActive && <span className="text-[10px] text-copper font-mono animate-pulse"></span>}
 
-      <div className="relative opacity-0 group-hover:opacity-100 transition-opacity">
+      <div
+        className={`transition-opacity ${showMenu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+      >
         <button
+          ref={buttonRef}
+          aria-label={`Actions for ${task.name}`}
+          aria-haspopup="menu"
+          aria-expanded={showMenu}
           className="text-steel-disabled hover:text-steel-secondary px-1 py-0.5 rounded-sm flex items-center justify-center"
           onClick={(e) => {
             e.stopPropagation()
-            setShowMenu((v) => !v)
+            toggleMenu()
           }}
         >
           <MoreHorizontal size={14} />
         </button>
-        {showMenu && (
+      </div>
+      {menuAt &&
+        // Outside the list, so neither its scrolling nor the rows below can cover it
+        createPortal(
           <div
-            className="absolute right-0 top-6 bg-obs-800 border border-obs-500 rounded-[10px] shadow-2xl z-50 py-1 min-w-[130px]"
-            onMouseLeave={() => setShowMenu(false)}
+            ref={menuRef}
+            role="menu"
+            onClick={(e) => e.stopPropagation()}
+            className="ticket-menu fixed z-50 min-w-[130px] py-1 rounded-[10px] border border-obs-500 bg-obs-800 shadow-2xl"
+            style={menuAt}
           >
-            <button
-              className="w-full text-left px-3 py-1.5 text-xs text-steel-secondary hover:bg-obs-700 hover:text-steel-primary"
-              onClick={(e) => {
-                e.stopPropagation()
-                setShowMenu(false)
-                onEdit()
-              }}
-            >
+            <button role="menuitem" className={itemCls} onClick={() => choose(onEdit)}>
               Edit
             </button>
-            <button
-              className="w-full text-left px-3 py-1.5 text-xs text-steel-secondary hover:bg-obs-700 hover:text-steel-primary"
-              onClick={(e) => {
-                e.stopPropagation()
-                setShowMenu(false)
-                onToggle()
-              }}
-            >
+            <button role="menuitem" className={itemCls} onClick={() => choose(onToggle)}>
               {task.enabled ? 'Disable' : 'Enable'}
             </button>
             {!isActive && (
               <button
+                role="menuitem"
                 className="w-full text-left px-3 py-1.5 text-xs text-[#C75A52] hover:bg-obs-700"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setShowMenu(false)
-                  onDelete()
-                }}
+                onClick={() => choose(onDelete)}
               >
                 Delete
               </button>
             )}
-          </div>
+          </div>,
+          document.body,
         )}
-      </div>
     </li>
   )
 }
