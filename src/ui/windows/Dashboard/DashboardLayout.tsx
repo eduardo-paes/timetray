@@ -8,6 +8,7 @@ import { SidebarLeft, View } from './SidebarLeft'
 import { SidebarRight } from './SidebarRight'
 import { TaskData, TaskForm } from '../../components/TaskForm/TaskForm'
 import { TaskRule } from '../../../domain/timesheet/Timesheet'
+import { notifyRulesChanged } from '../../hooks/useTimesheetRules'
 import { UpdateDialog } from '../../components/Update/UpdateDialog'
 import { useUpdateCheck } from '../../hooks/useUpdateCheck'
 import { useTimer } from '../../hooks/useTimer'
@@ -93,6 +94,15 @@ export function DashboardLayout() {
     store.setActiveSession(session)
   }
 
+  async function handleNewSession() {
+    const taskId = store.activeSession?.taskId
+    if (!taskId) return
+    const session = await sessionService.switchToTask(taskId, 'dashboard')
+    store.setActiveSession(session)
+    // The sessions list opens its dialog once the new session is loaded
+    setSelectedSessionId(session.id)
+  }
+
   async function handleStopTracking() {
     await sessionService.stopTracking()
     store.setActiveSession(null)
@@ -105,6 +115,7 @@ export function DashboardLayout() {
         : await taskService.updateTask(editingTask.id, data)
     if (generalKey !== undefined) await timesheetService.setGeneralKey(generalKey, store.tasks)
     await timesheetService.setTaskRule(task.id, rule, store.tasks)
+    notifyRulesChanged()
     store.upsertTask(task)
     setEditingTask(null)
   }
@@ -252,6 +263,8 @@ export function DashboardLayout() {
                 onStop={handleStopTracking}
                 onResume={handleResumeSession}
                 onChangeNote={(id, description) => handleUpdateSession(id, { description })}
+                onEditSession={setSelectedSessionId}
+                onNewSession={handleNewSession}
               />
               <DayOverview
                 summary={daySummary}

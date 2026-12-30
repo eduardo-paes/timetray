@@ -1,8 +1,12 @@
 import { useState } from 'react'
-import { PencilLine, RotateCcw, Square } from 'lucide-react'
+import { PencilLine, Plus, RotateCcw, Square, Ticket } from 'lucide-react'
 import { WorkSession } from '../../../domain/session/WorkSession'
 import { Task } from '../../../domain/task/Task'
+import { joinNote, projectOf, splitNote } from '../../../domain/session/SessionNote'
 import { formatDurationShort, formatTime } from '../../../shared/utils'
+import { useAssignedTickets } from '../../hooks/useAssignedTickets'
+import { useTicketTitles } from '../../hooks/useTicketTitles'
+import { useTimesheetRules } from '../../hooks/useTimesheetRules'
 
 const DEFAULT_COLOR = '#C87A2B'
 
@@ -15,6 +19,10 @@ interface Props {
   onStop: () => void
   onResume: (sessionId: string) => void
   onChangeNote: (sessionId: string, note: string | null) => Promise<void>
+  /** Opens the session dialog, where its tickets are picked. */
+  onEditSession: (sessionId: string) => void
+  /** Starts another session of the same task, for another ticket. */
+  onNewSession: () => void
 }
 
 export function Tracker(props: Props) {
@@ -22,6 +30,20 @@ export function Tracker(props: Props) {
   const activeTask = tasks.find((t) => t.id === activeSession?.taskId)
   const lastTask = tasks.find((t) => t.id === lastSession?.taskId && t.enabled)
   const color = activeTask?.color ?? DEFAULT_COLOR
+  const rules = useTimesheetRules(tasks)
+  const assigned = useAssignedTickets()
+  const rule = activeTask ? rules?.tasks[activeTask.id] : undefined
+  const asksTicket = rule?.kind === 'ask'
+  const projects = [
+    ...(rules?.ticketProjects ?? []),
+    ...(assigned?.issues ?? []).map((i) => projectOf(i.key)),
+  ]
+  // A task with its own ticket shows that one; one that asks shows those picked for the session
+  const split = asksTicket
+    ? splitNote(activeSession?.description ?? null, projects)
+    : { tickets: [], note: activeSession?.description ?? '' }
+  const tickets = rule?.kind === 'issue' && rule.issueKey ? [rule.issueKey] : split.tickets
+  const titles = useTicketTitles(tickets)
 
   return (
     <section
@@ -49,10 +71,43 @@ export function Tracker(props: Props) {
               <h2 className="mt-1 text-2xl font-semibold tracking-tight text-steel-primary truncate">
                 {activeTask?.name ?? 'Unknown'}
               </h2>
+              {(tickets.length > 0 || asksTicket) && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {tickets.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={!asksTicket}
+                      onClick={() => props.onEditSession(activeSession.id)}
+                      title={asksTicket ? 'Change the tickets' : 'The ticket of this task'}
+                      className="flex items-center gap-2 max-w-full px-2.5 py-1 rounded-[8px] border border-steel-primary/10 bg-obs-950/40 text-sm enabled:hover:border-steel-primary/25 enabled:hover:bg-obs-950/60 transition-colors"
+                    >
+                      <Ticket size={13} className="shrink-0" style={{ color }} />
+                      <span className="font-mono text-xs text-steel-secondary shrink-0">{key}</span>
+                      <span className="truncate text-steel-primary">
+                        {titles.get(key) ?? (titles.has(key) ? 'Not found in Jira' : '…')}
+                      </span>
+                    </button>
+                  ))}
+                  {asksTicket && tickets.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => props.onEditSession(activeSession.id)}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-dashed border-copper/50 text-sm text-copper-bright hover:bg-copper/10 transition-colors"
+                    >
+                      <Ticket size={13} />
+                      Pick a ticket
+                    </button>
+                  )}
+                </div>
+              )}
               <NoteInput
-                key={`${activeSession.id}:${activeSession.description ?? ''}`}
-                note={activeSession.description}
-                onSave={(note) => props.onChangeNote(activeSession.id, note)}
+                // Keyed on the split note too: it changes once the rules load
+                key={`${activeSession.id}:${activeSession.description ?? ''}:${split.note}`}
+                note={split.note || null}
+                onSave={(note) =>
+                  props.onChangeNote(activeSession.id, joinNote(split.tickets, note ?? ''))
+                }
               />
             </>
           ) : (
@@ -77,6 +132,16 @@ export function Tracker(props: Props) {
             >
               {formatDurationShort(elapsed)}
             </div>
+            {asksTicket && (
+              <button
+                onClick={props.onNewSession}
+                title={`Start another ${activeTask?.name ?? 'session'} and pick its ticket`}
+                className="flex items-center gap-1.5 h-10 px-3.5 rounded-full border border-steel-primary/15 bg-obs-950/40 text-sm text-steel-secondary hover:text-steel-primary hover:border-steel-primary/30 active:scale-95 transition"
+              >
+                <Plus size={15} />
+                <span className="hidden @xl:inline">New ticket</span>
+              </button>
+            )}
             <button
               onClick={props.onStop}
               aria-label="Stop tracking"

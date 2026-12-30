@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, StickyNote } from 'lucide-react'
 import { DaySummary } from '../../../domain/summary/DaySummary'
 import { buildDayRibbon } from '../../../domain/summary/DayRibbon'
-import { WorkSession, elapsedSeconds } from '../../../domain/session/WorkSession'
+import { WorkSession } from '../../../domain/session/WorkSession'
+import { projectOf } from '../../../domain/session/SessionNote'
 import { Task } from '../../../domain/task/Task'
 import { formatHours } from '../../../shared/duration'
 import { daysFrom, formatTime, todayString } from '../../../shared/utils'
 import { DayRibbon } from '../Home/DayRibbon'
-import { groupByDescription } from './groupByDescription'
+import { useAssignedTickets } from '../../hooks/useAssignedTickets'
+import { useTicketTitles } from '../../hooks/useTicketTitles'
+import { useTimesheetRules } from '../../hooks/useTimesheetRules'
+import { TimeGroup, groupTaskTime } from './groupTaskTime'
 
 const REFRESH_MS = 10_000
+const DEFAULT_COLOR = '#7B8794'
 
 interface Props {
   summary: DaySummary
@@ -82,7 +87,9 @@ export function DayOverview(props: Props) {
         )}
       </section>
 
-      {sessions.length > 0 && <TaskTimes summary={summary} sessions={sessions} />}
+      {sessions.length > 0 && (
+        <TaskTimes summary={summary} sessions={sessions} tasks={props.tasks} />
+      )}
     </>
   )
 }
@@ -135,108 +142,198 @@ function DayCard({ summary, sessions, tasks, selectedSessionId, onSelectSession 
   )
 }
 
-function TaskTimes({ summary, sessions }: Pick<Props, 'summary' | 'sessions'>) {
-  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
+function TaskTimes({ summary, sessions, tasks }: Pick<Props, 'summary' | 'sessions' | 'tasks'>) {
+  const rules = useTimesheetRules(tasks)
+  const assigned = useAssignedTickets()
+  const projects = useMemo(
+    () => [
+      ...new Set([
+        ...(rules?.ticketProjects ?? []),
+        ...(assigned?.issues ?? []).map((i) => projectOf(i.key)),
+      ]),
+    ],
+    [rules, assigned],
+  )
   const groupsByTask = useMemo(() => {
     const byTask = new Map<string, WorkSession[]>()
     for (const s of sessions) byTask.set(s.taskId, [...(byTask.get(s.taskId) ?? []), s])
-    return new Map([...byTask].map(([id, list]) => [id, groupByDescription(list)]))
-  }, [sessions])
+    return new Map([...byTask].map(([id, list]) => [id, groupTaskTime(list, projects)]))
+  }, [sessions, projects])
+  const runningTaskId = sessions.find((s) => !s.endedAt)?.taskId ?? null
+  const [expanded, setExpanded] = useState<string | null>(runningTaskId)
+  const titles = useTicketTitles(
+    [...groupsByTask.values()].flatMap((groups) => groups.flatMap((g) => g.ticket ?? [])),
+  )
 
   return (
-    <section>
-      <h3 className="mb-2 text-sm font-medium text-steel-primary">Time per task</h3>
-      <div className="-mx-3">
+    <section className="p-5 rounded-[14px] bg-obs-900 border border-obs-500">
+      <div className="flex items-baseline justify-between mb-3">
+        <h3 className="text-sm font-medium text-steel-primary">Time per task</h3>
+        <span className="text-xs text-steel-muted">
+          {summary.taskBreakdown.length} {summary.taskBreakdown.length === 1 ? 'task' : 'tasks'}
+        </span>
+      </div>
+
+      <div className="flex h-2 gap-0.5 mb-4 rounded-full overflow-hidden" aria-hidden>
+        {summary.taskBreakdown.map(({ task, seconds }) => (
+          <span
+            key={task.id}
+            className="h-full transition-[flex-grow] duration-300"
+            style={{ flexGrow: seconds, backgroundColor: task.color ?? DEFAULT_COLOR }}
+          />
+        ))}
+      </div>
+
+      <div className="-mx-2 space-y-0.5">
         {summary.taskBreakdown.map(({ task, seconds, percentage }) => {
-          const isExpanded = expandedTaskId === task.id
+          const isExpanded = expanded === task.id
           const groups = groupsByTask.get(task.id) ?? []
-          const running = sessions.find((s) => s.taskId === task.id && !s.endedAt)
-          const notes = groups.filter((g) => g.label !== '(no description)').map((g) => g.label)
-          const runningNote = running?.description
-          if (runningNote && !notes.includes(runningNote)) notes.unshift(runningNote)
-          const color = task.color ?? '#7B8794'
+          const ticketCount = groups.filter((g) => g.ticket).length
+          const sessionCount = sessions.filter((s) => s.taskId === task.id).length
+          const isRunning = runningTaskId === task.id
+          const color = task.color ?? DEFAULT_COLOR
+          const facts = [
+            ticketCount > 0 && `${ticketCount} ${ticketCount === 1 ? 'ticket' : 'tickets'}`,
+            `${sessionCount} ${sessionCount === 1 ? 'session' : 'sessions'}`,
+          ].filter(Boolean)
 
           return (
-            <div key={task.id}>
+            <div
+              key={task.id}
+              className={`rounded-[10px] transition-colors ${isExpanded ? 'bg-obs-950/50' : ''}`}
+            >
               <button
                 type="button"
                 aria-expanded={isExpanded}
-                aria-controls={`task-sessions-${task.id}`}
-                onClick={() => setExpandedTaskId(isExpanded ? null : task.id)}
-                className="w-full px-3 py-2.5 rounded-[10px] text-left hover:bg-obs-900 transition-colors"
+                aria-controls={`task-time-${task.id}`}
+                onClick={() => setExpanded(isExpanded ? null : task.id)}
+                className="w-full flex items-center gap-3 px-2 py-2.5 rounded-[10px] text-left hover:bg-obs-800/60 transition-colors"
               >
-                <span className="flex items-baseline gap-3 text-sm">
-                  <span className="shrink-0 font-medium text-steel-primary">{task.name}</span>
-                  <span className="flex-1 min-w-0 truncate text-xs text-steel-muted">
-                    {!isExpanded && notes.join(' · ')}
+                <span
+                  className="grid place-items-center w-8 h-8 shrink-0 rounded-[8px]"
+                  style={{ backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` }}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${isRunning ? 'animate-pulse' : ''}`}
+                    style={{ backgroundColor: color }}
+                  />
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-sm font-medium text-steel-primary">
+                      {task.name}
+                    </span>
+                    {isRunning && (
+                      <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-copper-bright">
+                        Now
+                      </span>
+                    )}
                   </span>
-                  <span className="shrink-0 tabular-nums text-steel-primary">
+                  <span className="block mt-0.5 text-xs text-steel-muted">{facts.join(' · ')}</span>
+                  <span className="block h-1 mt-2 rounded-full bg-obs-600 overflow-hidden">
+                    <span
+                      className="block h-full rounded-full transition-[width] duration-300"
+                      style={{ width: `${percentage}%`, backgroundColor: color }}
+                    />
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-sm font-medium tabular-nums text-steel-primary">
                     {formatHours(seconds)}
                   </span>
-                  <span className="shrink-0 w-9 text-right text-xs tabular-nums text-steel-muted">
-                    {percentage}%
-                  </span>
-                  <ChevronRight
-                    size={14}
-                    className={`shrink-0 self-center text-steel-muted transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
-                  />
+                  <span className="block text-xs tabular-nums text-steel-muted">{percentage}%</span>
                 </span>
-                <span className="block h-1.5 mt-2 rounded-full bg-obs-600 overflow-hidden">
-                  <span
-                    className="block h-full rounded-full transition-[width] duration-300"
-                    style={{ width: `${percentage}%`, backgroundColor: color }}
-                  />
-                </span>
+                <ChevronRight
+                  size={14}
+                  className={`shrink-0 text-steel-muted transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
+                />
               </button>
               <div
-                id={`task-sessions-${task.id}`}
+                id={`task-time-${task.id}`}
                 inert={!isExpanded}
                 className={`grid transition-[grid-template-rows] duration-200 ease-in-out ${
                   isExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                 }`}
               >
-                <div className="overflow-hidden">
-                  <div
-                    className="ml-3 mr-10 mt-1 mb-3 pl-4 border-l-2 space-y-1.5"
-                    style={{ borderColor: color }}
-                  >
-                    {running && (
-                      <div className="flex justify-between gap-4 text-xs">
-                        <span className={runningNote ? 'text-steel-secondary' : 'text-steel-muted'}>
-                          {runningNote ?? 'No note'}
-                          <span className="ml-1.5 text-copper-bright">running</span>
-                        </span>
-                        <span className="shrink-0 tabular-nums text-steel-muted">
-                          {formatHours(elapsedSeconds(running))}
-                        </span>
-                      </div>
-                    )}
-                    {groups.map((group) => (
-                      <div key={group.label} className="flex justify-between gap-4 text-xs">
-                        <span
-                          className={
-                            group.label === '(no description)'
-                              ? 'text-steel-muted'
-                              : 'text-steel-secondary'
-                          }
-                        >
-                          {group.label === '(no description)' ? 'No note' : group.label}
-                          {group.count > 1 && (
-                            <span className="ml-1.5 text-steel-muted">×{group.count}</span>
-                          )}
-                        </span>
-                        <span className="shrink-0 tabular-nums text-steel-muted">
-                          {formatHours(group.totalSeconds)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <ul className="overflow-hidden">
+                  {groups.map((group) => (
+                    <TimeGroupRow
+                      key={group.id}
+                      group={group}
+                      title={group.ticket ? titles.get(group.ticket) : undefined}
+                      isTitleLoaded={!group.ticket || titles.has(group.ticket)}
+                      share={seconds > 0 ? group.seconds / seconds : 0}
+                      color={color}
+                    />
+                  ))}
+                  <li className="h-2" aria-hidden />
+                </ul>
               </div>
             </div>
           )
         })}
       </div>
     </section>
+  )
+}
+
+function TimeGroupRow({
+  group,
+  title,
+  isTitleLoaded,
+  share,
+  color,
+}: {
+  group: TimeGroup
+  title: string | null | undefined
+  isTitleLoaded: boolean
+  share: number
+  color: string
+}) {
+  const note = group.notes.join(' · ')
+  const label = group.ticket
+    ? (title ?? (isTitleLoaded ? 'Not found in Jira' : 'Loading the title…'))
+    : note || 'No note'
+
+  return (
+    <li className="flex items-center gap-3 ml-[52px] mr-2 py-1.5 pr-6">
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2 min-w-0 text-xs">
+          {group.ticket ? (
+            <span className="shrink-0 font-mono text-[11px] text-steel-secondary">
+              {group.ticket}
+            </span>
+          ) : (
+            <StickyNote size={12} className="shrink-0 text-steel-muted" />
+          )}
+          <span
+            className={`truncate ${
+              group.ticket || note ? 'text-steel-primary/90' : 'italic text-steel-muted'
+            }`}
+            title={label}
+          >
+            {label}
+          </span>
+          {group.isRunning && (
+            <span className="shrink-0 flex items-center gap-1 text-[10px] text-copper-bright">
+              <span className="w-1.5 h-1.5 rounded-full bg-copper-bright animate-pulse" />
+              running
+            </span>
+          )}
+        </span>
+        {group.ticket && note && (
+          <span className="block mt-0.5 truncate text-[11px] text-steel-muted">{note}</span>
+        )}
+      </span>
+      <span className="w-16 h-1 shrink-0 rounded-full bg-obs-600 overflow-hidden" aria-hidden>
+        <span
+          className="block h-full rounded-full opacity-70"
+          style={{ width: `${Math.round(share * 100)}%`, backgroundColor: color }}
+        />
+      </span>
+      <span className="w-12 shrink-0 text-right text-xs tabular-nums text-steel-secondary">
+        {formatHours(Math.round(group.seconds))}
+      </span>
+    </li>
   )
 }

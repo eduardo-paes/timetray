@@ -6,7 +6,7 @@ import { formatHours } from '../../../shared/duration'
 import { formatTime } from '../../../shared/utils'
 import { useAppStore } from '../../../app/store/appStore'
 import { SessionTimeChange } from '../SessionResize/resizeSession'
-import { TimesheetRules } from '../../../domain/timesheet/Timesheet'
+import { notifyRulesChanged, useTimesheetRules } from '../../hooks/useTimesheetRules'
 import { useServices } from '../../../app/providers/AppProvider'
 import { useAssignedTickets } from '../../hooks/useAssignedTickets'
 import { SessionModal } from './SessionModal'
@@ -44,21 +44,13 @@ export function SessionTimeline({
   const { timesheetService, jiraClient } = useServices()
   const lookupTicket = useCallback((key: string) => jiraClient.getIssueSummary(key), [jiraClient])
   const tickets = useAssignedTickets()
-  const [rules, setRules] = useState<TimesheetRules | null>(null)
+  const rules = useTimesheetRules(tasks)
   const selected = sessions.find((s) => s.id === selectedId)
   const closeModal = useCallback(() => onSelect(null), [onSelect])
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [selectedId])
-
-  useEffect(() => {
-    let isStale = false
-    timesheetService.getRules(tasks).then((loaded) => !isStale && setRules(loaded))
-    return () => {
-      isStale = true
-    }
-  }, [timesheetService, tasks])
 
   if (sessions.length === 0) {
     return <p className="px-1 text-steel-muted text-xs">None on this day.</p>
@@ -72,7 +64,7 @@ export function SessionTimeline({
   ) {
     if (picked.length > 0) {
       await timesheetService.addTicketProjects(picked, tasks)
-      setRules(await timesheetService.getRules(tasks))
+      notifyRulesChanged()
     }
     await onUpdateSession(id, { taskId, description })
   }
@@ -172,7 +164,7 @@ export function SessionTimeline({
         )
       })}
 
-      {selected && (
+      {selected && rules && (
         <SessionModal
           key={selected.id}
           session={selected}
